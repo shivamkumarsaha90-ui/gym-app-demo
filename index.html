@@ -1,0 +1,3047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>NEON OVERDRIVE: CYBER RUNNER</title>
+<style>
+  :root {
+    --bg-dark: #070812;
+    --panel-bg: rgba(12, 16, 36, 0.92);
+    --panel-border: rgba(0, 243, 255, 0.35);
+    --cyan: #00f3ff;
+    --pink: #ff2a85;
+    --gold: #ffd700;
+    --emerald: #00ff9d;
+    --purple: #b537f2;
+    --text-main: #f4f7ff;
+    --text-muted: #93a1c6;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #04050c;
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    touch-action: none;
+  }
+
+  #app-shell {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    background: radial-gradient(circle at 50% 20%, #121738 0%, #05060e 85%);
+  }
+
+  /* Game Viewport Container */
+  #game-stage {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    box-shadow: 0 0 50px rgba(0, 243, 255, 0.14), inset 0 0 30px rgba(0, 0, 0, 0.65);
+    border-left: 1px solid rgba(0, 243, 255, 0.16);
+    border-right: 1px solid rgba(0, 243, 255, 0.16);
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* Top HUD Bar */
+  .hud-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 12;
+  }
+
+  .hud-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pill {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(9, 13, 28, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+
+  .pill.coin { border-color: rgba(255, 215, 0, 0.45); color: #ffe766; }
+  .pill.gem { border-color: rgba(0, 243, 255, 0.45); color: #7ef9ff; }
+  .pill.score-box {
+    flex-direction: column;
+    align-items: flex-end;
+    border-radius: 14px;
+    padding: 6px 12px;
+    border-color: rgba(255, 42, 133, 0.45);
+  }
+
+  .score-val {
+    font-size: 20px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+    text-shadow: 0 0 12px rgba(0, 243, 255, 0.7);
+    line-height: 1.05;
+  }
+
+  .mult-badge {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--emerald);
+    letter-spacing: 0.6px;
+  }
+
+  .icon-btn {
+    pointer-events: auto;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(11, 16, 36, 0.82);
+    color: #fff;
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.muted { opacity: 0.48; }
+
+  /* Active Powerup Bars in HUD */
+  #powerup-hud {
+    position: absolute;
+    top: 72px;
+    left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 11;
+  }
+
+  .pu-bar-wrap {
+    width: 138px;
+    background: rgba(8, 12, 26, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 5px 8px;
+    backdrop-filter: blur(6px);
+  }
+
+  .pu-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+
+  .pu-track {
+    width: 100%;
+    height: 5px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .pu-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 99px;
+    transition: width 0.06s linear;
+  }
+
+  /* Overlays & Screens */
+  .overlay-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+    background: radial-gradient(circle at 50% 35%, rgba(14, 20, 48, 0.78), rgba(5, 7, 16, 0.92));
+    backdrop-filter: blur(6px);
+    z-index: 20;
+    transition: opacity 0.22s ease;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .title-wrap {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+
+  .eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    background: rgba(0, 243, 255, 0.1);
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+
+  .game-title {
+    font-size: clamp(30px, 7.5vw, 44px);
+    font-weight: 900;
+    line-height: 0.96;
+    letter-spacing: -0.5px;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, #ffffff 15%, #00f3ff 55%, #ff2a85 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 18px rgba(0, 243, 255, 0.35));
+  }
+
+  .subtitle {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .best-strip {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .stat-chip {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 7px 14px;
+    text-align: center;
+  }
+
+  .stat-chip span {
+    display: block;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .stat-chip strong {
+    font-size: 15px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  /* Buttons */
+  .btn {
+    border: none;
+    border-radius: 14px;
+    padding: 13px 20px;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  }
+
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-play {
+    width: 100%;
+    max-width: 280px;
+    padding: 16px 24px;
+    font-size: 18px;
+    color: #040814;
+    background: linear-gradient(135deg, #00f3ff 0%, #00ff9d 100%);
+    box-shadow: 0 8px 28px rgba(0, 243, 255, 0.42);
+    margin-bottom: 14px;
+    animation: pulseGlow 2.2s infinite ease-in-out;
+  }
+
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 8px 26px rgba(0, 243, 255, 0.38); }
+    50% { box-shadow: 0 10px 36px rgba(0, 255, 157, 0.65); }
+  }
+
+  .btn-pink {
+    background: linear-gradient(135deg, #ff2a85 0%, #b537f2 100%);
+    color: #fff;
+    box-shadow: 0 6px 20px rgba(255, 42, 133, 0.38);
+  }
+
+  .btn-gold {
+    background: linear-gradient(135deg, #ffd700 0%, #ff9500 100%);
+    color: #160e00;
+    box-shadow: 0 6px 20px rgba(255, 183, 0, 0.35);
+  }
+
+  .btn-glass {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+  }
+
+  .menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .menu-card-btn {
+    position: relative;
+    background: rgba(16, 22, 48, 0.85);
+    border: 1px solid rgba(0, 243, 255, 0.26);
+    border-radius: 14px;
+    padding: 12px 10px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-weight: 800;
+    font-size: 12px;
+    transition: transform 0.12s ease, border-color 0.2s ease;
+  }
+
+  .menu-card-btn:active { transform: scale(0.95); }
+  .menu-card-btn .ico { font-size: 20px; }
+  .menu-card-btn .sub { font-size: 10px; color: var(--cyan); font-weight: 700; }
+
+  .notif-dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ff2a85;
+    box-shadow: 0 0 8px #ff2a85;
+  }
+
+  .controls-hint {
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.5;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  /* Modal Window (Shop, Upgrades, Missions, Daily, GameOver) */
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    max-height: 84%;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 12px;
+  }
+
+  .modal-title {
+    font-size: 17px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .modal-body::-webkit-scrollbar { width: 4px; }
+  .modal-body::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.35); border-radius: 99px; }
+
+  /* Tabs */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .tab-btn {
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    background: rgba(0, 243, 255, 0.18);
+    border-color: var(--cyan);
+    color: #fff;
+  }
+
+  /* Shop & Upgrade Items */
+  .shop-free-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .shop-free-btn {
+    padding: 8px 10px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 215, 0, 0.4);
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.16), rgba(255, 42, 133, 0.16));
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .item-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+
+  .item-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+  }
+
+  .item-card.equipped {
+    border-color: var(--emerald);
+    background: rgba(0, 255, 157, 0.08);
+  }
+
+  .item-preview {
+    width: 54px;
+    height: 54px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .item-name {
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .item-perk {
+    font-size: 10px;
+    color: var(--cyan);
+    font-weight: 700;
+    min-height: 14px;
+  }
+
+  .item-action {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 9px;
+    border: none;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+
+  .item-action.buy-coin { background: #ffd700; color: #160e00; }
+  .item-action.buy-gem { background: #00f3ff; color: #04101a; }
+  .item-action.buy-ad { background: linear-gradient(135deg, #ff2a85, #b537f2); color: #fff; }
+  .item-action.equip { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  .item-action.equipped { background: var(--emerald); color: #031a10; }
+
+  /* Upgrade Rows */
+  .upg-row {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 11px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .upg-info h4 { font-size: 13px; font-weight: 800; }
+  .upg-info p { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .pip-row {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .pip {
+    width: 18px;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .pip.filled { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+
+  /* Missions */
+  .mission-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 11px 12px;
+  }
+
+  .mission-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+
+  .mission-prog-track {
+    width: 100%;
+    height: 7px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .mission-prog-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    border-radius: 99px;
+  }
+
+  /* Daily Reward Grid */
+  .daily-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .day-box {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 9px 6px;
+    text-align: center;
+    font-size: 11px;
+  }
+
+  .day-box.today {
+    border-color: var(--gold);
+    background: rgba(255, 215, 0, 0.14);
+    box-shadow: 0 0 14px rgba(255, 215, 0, 0.25);
+  }
+
+  .day-box.claimed {
+    opacity: 0.5;
+    border-color: var(--emerald);
+  }
+
+  /* Game Over Summary */
+  .go-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+
+  .go-stat {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 10px 6px;
+    text-align: center;
+  }
+
+  .go-stat span { font-size: 10px; color: var(--text-muted); text-transform: uppercase; display: block; }
+  .go-stat strong { font-size: 16px; font-weight: 900; color: #fff; }
+
+  .go-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  /* Simulated Ad Modal */
+  #ad-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(3, 5, 12, 0.96);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .ad-sponsor-card {
+    width: 100%;
+    max-width: 340px;
+    background: linear-gradient(145deg, #161d42, #0d1128);
+    border: 1px solid rgba(0, 243, 255, 0.4);
+    border-radius: 20px;
+    padding: 22px 18px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+  }
+
+  .ad-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #ffd700;
+    border: 1px solid rgba(255, 215, 0, 0.45);
+    padding: 3px 10px;
+    border-radius: 99px;
+    margin-bottom: 12px;
+  }
+
+  .ad-timer-ring {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 3px solid var(--cyan);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--cyan);
+    margin: 14px auto;
+    box-shadow: 0 0 18px rgba(0, 243, 255, 0.35);
+  }
+
+  /* Toast Notification */
+  #toast {
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(12, 18, 42, 0.95);
+    border: 1px solid var(--cyan);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 60;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Bottom Non-Intrusive Banner Ad Slot */
+  #banner-ad-slot {
+    width: 100%;
+    max-width: 560px;
+    height: 52px;
+    background: #080b18;
+    border-top: 1px solid rgba(0, 243, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    z-index: 15;
+  }
+
+  .banner-tag {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffd700;
+    margin-right: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <div id="game-stage">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top Persistent HUD -->
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="hud-row">
+          <div class="pill coin">🪙 <span id="hud-coins">0</span></div>
+          <div class="pill gem">💎 <span id="hud-gems">0</span></div>
+        </div>
+        <div class="hud-row">
+          <button class="icon-btn" id="btn-music" title="Toggle Music">🎵</button>
+          <button class="icon-btn" id="btn-sfx" title="Toggle SFX">🔊</button>
+          <button class="icon-btn hidden" id="btn-pause" title="Pause">⏸️</button>
+        </div>
+      </div>
+
+      <div class="hud-group" id="hud-score-wrap">
+        <div class="pill score-box">
+          <div class="score-val" id="hud-score">0</div>
+          <div class="mult-badge" id="hud-mult">1.0x • 0 🪙</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Power-Up Timers -->
+    <div id="powerup-hud"></div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div class="overlay-screen" id="screen-menu">
+      <div class="title-wrap">
+        <div class="eyebrow">CYBER ARCADE EDITION</div>
+        <h1 class="game-title">NEON OVERDRIVE</h1>
+        <p class="subtitle">DODGE • BOOST • COLLECT • DOMINATE</p>
+      </div>
+
+      <div class="best-strip">
+        <div class="stat-chip">
+          <span>Best Score</span>
+          <strong id="menu-best">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span>Active Runner</span>
+          <strong id="menu-skin-name">Viper MK-I</strong>
+        </div>
+      </div>
+
+      <button class="btn btn-play" id="btn-start">▶ PLAY NOW</button>
+
+      <div class="menu-grid">
+        <button class="menu-card-btn" id="btn-open-shop">
+          <span class="ico">🛸</span>
+          <span>CYBER SHOP</span>
+          <span class="sub">8 Skins • Trails • Themes</span>
+        </button>
+        <button class="menu-card-btn" id="btn-open-upgrades">
+          <span class="ico">⚡</span>
+          <span>UPGRADES</span>
+          <span class="sub">Power-Up Tech</span>
+        </button>
+        <button class="menu-card-btn" id="btn-open-missions">
+          <span class="notif-dot hidden" id="dot-missions"></span>
+          <span class="ico">🎯</span>
+          <span>MISSIONS</span>
+          <span class="sub">Earn Free Gems</span>
+        </button>
+        <button class="menu-card-btn" id="btn-open-daily">
+          <span class="notif-dot hidden" id="dot-daily"></span>
+          <span class="ico">🎁</span>
+          <span>DAILY REWARD</span>
+          <span class="sub">7-Day Streak</span>
+        </button>
+      </div>
+
+      <div class="controls-hint">
+        📱 <strong>Mobile:</strong> Swipe Left / Right to Dodge • Swipe Up to Jump<br/>
+        💻 <strong>PC:</strong> Arrow Keys / A, D to Dodge • Up / W / Space to Jump
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div class="overlay-screen hidden" id="screen-pause">
+      <div class="modal-card" style="max-width: 320px; text-align: center;">
+        <h2 class="modal-title" style="margin-bottom: 14px;">SYSTEM PAUSED</h2>
+        <div class="go-actions">
+          <button class="btn btn-play" style="max-width: 100%; margin: 0;" id="btn-resume">▶ RESUME RUN</button>
+          <button class="btn btn-glass" id="btn-restart-pause">↻ RESTART</button>
+          <button class="btn btn-glass" id="btn-quit-menu">🏠 MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVIVE PROMPT OVERLAY -->
+    <div class="overlay-screen hidden" id="screen-revive">
+      <div class="modal-card" style="max-width: 340px; text-align: center;">
+        <div class="eyebrow" style="margin: 0 auto 8px; color: #ff2a85; border-color: #ff2a85;">HULL CRITICAL!</div>
+        <h2 class="modal-title" style="font-size: 22px; color: #fff;">SECOND CHANCE?</h2>
+        <p style="font-size: 12px; color: var(--text-muted); margin: 8px 0 16px;">
+          Continue your run with a <strong>2.5s Plasma Shield</strong> and keep your multiplier!
+        </p>
+        <div class="go-actions">
+          <button class="btn btn-pink" id="btn-watch-revive">🎬 WATCH AD TO REVIVE</button>
+          <button class="btn btn-glass" id="btn-skip-revive">NO THANKS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER SUMMARY OVERLAY -->
+    <div class="overlay-screen hidden" id="screen-gameover">
+      <div class="modal-card" style="max-width: 360px;">
+        <div style="text-align: center;">
+          <div class="eyebrow" id="go-new-best" style="display:none; color:#00ff9d; border-color:#00ff9d;">★ NEW HIGH SCORE ★</div>
+          <h2 class="modal-title" style="font-size: 24px;">RUN COMPLETE</h2>
+        </div>
+
+        <div class="go-stats">
+          <div class="go-stat">
+            <span>Score</span>
+            <strong id="go-score">0</strong>
+          </div>
+          <div class="go-stat">
+            <span>Best</span>
+            <strong id="go-best">0</strong>
+          </div>
+          <div class="go-stat">
+            <span>Coins</span>
+            <strong id="go-coins" style="color: #ffd700;">+0</strong>
+          </div>
+        </div>
+
+        <div class="go-actions">
+          <button class="btn btn-gold" id="btn-double-coins">🎬 WATCH AD FOR 2X COINS</button>
+          <button class="btn btn-play" style="max-width: 100%; margin: 2px 0;" id="btn-play-again">↻ PLAY AGAIN</button>
+          <button class="btn btn-glass" id="btn-go-menu">🏠 HOME & SHOP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHOP MODAL -->
+    <div class="overlay-screen hidden" id="screen-shop">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">🛸 CYBER ARMORY</h2>
+          <button class="icon-btn" data-close="screen-shop">✕</button>
+        </div>
+
+        <div class="shop-free-bar">
+          <button class="shop-free-btn" id="btn-ad-coins">🎬 FREE +200 🪙</button>
+          <button class="shop-free-btn" id="btn-ad-gems">🎬 FREE +5 💎</button>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" data-shoptab="skins">Runners (8)</button>
+          <button class="tab-btn" data-shoptab="trails">Trails (5)</button>
+          <button class="tab-btn" data-shoptab="themes">Themes (4)</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="item-grid" id="shop-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPGRADES MODAL -->
+    <div class="overlay-screen hidden" id="screen-upgrades">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">⚡ TECH UPGRADES</h2>
+          <button class="icon-btn" data-close="screen-upgrades">✕</button>
+        </div>
+        <div class="modal-body" id="upgrades-list"></div>
+      </div>
+    </div>
+
+    <!-- MISSIONS MODAL -->
+    <div class="overlay-screen hidden" id="screen-missions">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">🎯 DAILY MISSIONS</h2>
+          <button class="icon-btn" data-close="screen-missions">✕</button>
+        </div>
+        <div class="modal-body" id="missions-list"></div>
+        <button class="btn btn-glass" style="margin-top: 10px; font-size: 12px;" id="btn-refresh-missions">
+          🎬 WATCH AD TO REFRESH MISSIONS
+        </button>
+      </div>
+    </div>
+
+    <!-- DAILY REWARD MODAL -->
+    <div class="overlay-screen hidden" id="screen-daily">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title">🎁 7-DAY LOGIN BONUS</h2>
+          <button class="icon-btn" data-close="screen-daily">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="daily-grid" id="daily-grid"></div>
+          <button class="btn btn-gold" style="margin-top: 12px; width: 100%;" id="btn-claim-daily">CLAIM TODAY'S REWARD</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIMULATED MONETIZATION AD OVERLAY -->
+    <div id="ad-modal" class="hidden">
+      <div class="ad-sponsor-card">
+        <div class="ad-badge" id="ad-type-label">REWARDED SPONSOR AD</div>
+        <h3 style="font-size: 18px; color: #fff; margin-bottom: 6px;" id="ad-headline">CYBER CORE BOOSTERS</h3>
+        <p style="font-size: 12px; color: var(--text-muted);" id="ad-desc">
+          Sponsor message playing. Your reward unlocks automatically when the timer finishes!
+        </p>
+        <div class="ad-timer-ring" id="ad-countdown">3</div>
+        <button class="btn btn-play hidden" style="max-width: 100%; margin: 8px 0 0;" id="btn-ad-collect">✓ COLLECT REWARD</button>
+      </div>
+    </div>
+
+    <!-- TOAST FEEDBACK -->
+    <div id="toast"></div>
+  </div>
+
+  <!-- BOTTOM NON-INTRUSIVE BANNER AD CONTAINER -->
+  <div id="banner-ad-slot">
+    <div>
+      <span class="banner-tag">AD</span>
+      <span id="banner-ad-text">Neon Overdrive Pro • Zero-Lag Cloud Gaming</span>
+    </div>
+    <span style="color: var(--cyan); font-weight: 800; font-size: 10px;">320×50 SLOT</span>
+  </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. MONETIZATION-READY AD MANAGER & SIMULATOR
+ * ============================================================================
+ * Plug in Poki SDK, CrazyGames SDK, or Google AdSense/IMA inside the marked
+ * SDK hooks below. Built-in simulator lets you test every revenue placement
+ * immediately without external scripts.
+ */
+const AdManager = {
+  gameOversSinceInterstitial: 0,
+  interstitialFrequency: 3, // Show interstitial every 3rd Game Over
+  isAdPlaying: false,
+
+  init() {
+    // [SDK HOOK]: Initialize PokiSDK / CrazyGames.SDK / AdSense here
+    this.renderBannerAd();
+  },
+
+  /**
+   * Rewarded Video Ad Hook
+   * @param {string} placement - 'revive' | 'double_coins' | 'free_coins' | 'free_gems' | 'unlock_skin' | 'refresh_missions'
+   * @param {function} onReward - Callback fired ONLY after ad completes
+   */
+  showRewardedAd(placement, onReward) {
+    if (this.isAdPlaying) return;
+    this.isAdPlaying = true;
+    AudioEngine.suspendForAd(true);
+
+    // [SDK HOOK]: Replace simulator block below with real Rewarded Ad SDK call:
+    // e.g. PokiSDK.rewardedBreak().then((success) => { if (success) onReward(); });
+
+    const titles = {
+      revive: "EMERGENCY SHIELD PROTOCOL",
+      double_coins: "2X CREDIT MULTIPLIER",
+      free_coins: "CYBER BANK GRANT (+200 COINS)",
+      free_gems: "QUANTUM GEM VAULT (+5 GEMS)",
+      unlock_skin: "GALAXY SOVEREIGN SPONSOR PASS",
+      refresh_missions: "NEW CONTRACT UPLINK"
+    };
+
+    this._runSimulatedAd({
+      badge: "REWARDED VIDEO AD",
+      headline: titles[placement] || "SPONSORED REWARD",
+      desc: "Watch until timer reaches 0 to claim your reward.",
+      seconds: 3,
+      requireClick: true,
+      onComplete: () => {
+        this.isAdPlaying = false;
+        AudioEngine.suspendForAd(false);
+        if (typeof onReward === "function") onReward();
+      }
+    });
+  },
+
+  /**
+   * Interstitial Ad Hook (Triggered automatically every Nth Game Over)
+   */
+  showInterstitialAd(onComplete) {
+    this.gameOversSinceInterstitial++;
+    if (this.gameOversSinceInterstitial < this.interstitialFrequency) {
+      if (onComplete) onComplete();
+      return;
+    }
+    this.gameOversSinceInterstitial = 0;
+    this.isAdPlaying = true;
+    AudioEngine.suspendForAd(true);
+
+    // [SDK HOOK]: Replace simulator block below with real Interstitial SDK call:
+    // e.g. PokiSDK.commercialBreak().then(() => { if (onComplete) onComplete(); });
+
+    this._runSimulatedAd({
+      badge: "SPONSOR BREAK",
+      headline: "UPGRADE YOUR CYBER RIG",
+      desc: "Returning to game summary in a moment...",
+      seconds: 2,
+      requireClick: false,
+      onComplete: () => {
+        this.isAdPlaying = false;
+        AudioEngine.suspendForAd(false);
+        if (onComplete) onComplete();
+      }
+    });
+  },
+
+  /**
+   * Bottom Banner Ad Hook (320x50 / Responsive safe area below game canvas)
+   */
+  renderBannerAd() {
+    // [SDK HOOK]: Request responsive banner into #banner-ad-slot
+    const promos = [
+      "Neon Overdrive Pro • Zero-Lag Cloud Gaming",
+      "CyberGear™ Mechanical Keyboards • 20% Off",
+      "Play More Indie Arcade Hits on Web!"
+    ];
+    const el = document.getElementById("banner-ad-text");
+    if (el) el.textContent = promos[Math.floor(Math.random() * promos.length)];
+  },
+
+  _runSimulatedAd({ badge, headline, desc, seconds, requireClick, onComplete }) {
+    const modal = document.getElementById("ad-modal");
+    const badgeEl = document.getElementById("ad-type-label");
+    const headEl = document.getElementById("ad-headline");
+    const descEl = document.getElementById("ad-desc");
+    const timerEl = document.getElementById("ad-countdown");
+    const collectBtn = document.getElementById("btn-ad-collect");
+
+    badgeEl.textContent = badge;
+    headEl.textContent = headline;
+    descEl.textContent = desc;
+    timerEl.textContent = seconds;
+    collectBtn.classList.add("hidden");
+    modal.classList.remove("hidden");
+
+    let remaining = seconds;
+    const interval = setInterval(() => {
+      remaining--;
+      if (remaining > 0) {
+        timerEl.textContent = remaining;
+      } else {
+        clearInterval(interval);
+        timerEl.textContent = "✓";
+        if (requireClick) {
+          collectBtn.classList.remove("hidden");
+          collectBtn.onclick = () => {
+            modal.classList.add("hidden");
+            onComplete();
+          };
+        } else {
+          setTimeout(() => {
+            modal.classList.add("hidden");
+            onComplete();
+          }, 350);
+        }
+      }
+    }, 1000);
+  }
+};
+
+/**
+ * ============================================================================
+ * 2. PROCEDURAL WEB AUDIO API SYNTHESIZER (MUSIC + SFX)
+ * ============================================================================
+ */
+const AudioEngine = {
+  ctx: null,
+  musicEnabled: true,
+  sfxEnabled: true,
+  adSuspended: false,
+  step: 0,
+  beatTimer: null,
+  coinComboPitch: 0,
+  lastCoinTime: 0,
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  },
+
+  suspendForAd(paused) {
+    this.adSuspended = paused;
+  },
+
+  startMusic() {
+    this.init();
+    if (this.beatTimer) return;
+    const bassNotes = [55, 55, 65.41, 55, 73.42, 73.42, 82.41, 65.41];
+    const leadNotes = [220, 0, 261.63, 329.63, 293.66, 0, 392.0, 329.63];
+
+    const tick = () => {
+      const speedFactor = (typeof Game !== "undefined" && Game.state === "PLAYING")
+        ? Math.min(1.28, 1 + (Game.speed - Game.baseSpeed) / 2200)
+        : 1;
+      const intervalMs = Math.round(145 / speedFactor);
+
+      if (this.ctx && this.musicEnabled && !this.adSuspended && this.ctx.state === "running") {
+        const now = this.ctx.currentTime;
+        const idx = this.step % bassNotes.length;
+
+        // Punchy Synthwave Bassline
+        this._playOsc("sawtooth", bassNotes[idx], 0.11, 0.065, now, 280);
+
+        // Kick drum on even beats
+        if (this.step % 2 === 0) {
+          this._playKick(now);
+        }
+
+        // Subtle Cyber Arp during active run
+        if (typeof Game !== "undefined" && Game.state === "PLAYING" && leadNotes[idx] > 0) {
+          this._playOsc("triangle", leadNotes[idx], 0.08, 0.032, now, 1200);
+        }
+
+        this.step++;
+      }
+      this.beatTimer = setTimeout(tick, intervalMs);
+    };
+    tick();
+  },
+
+  _playOsc(type, freq, dur, vol, startTime, filterFreq = 900) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(filterFreq, startTime);
+
+    gain.gain.setValueAtTime(vol, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + dur);
+  },
+
+  _playKick(now) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(125, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.09);
+
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  },
+
+  playSFX(type) {
+    this.init();
+    if (!this.ctx || !this.sfxEnabled || this.adSuspended) return;
+    const now = this.ctx.currentTime;
+
+    if (type === "lane") {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.07);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.075);
+    } else if (type === "jump") {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.16);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } else if (type === "coin") {
+      if (now - this.lastCoinTime < 0.45) {
+        this.coinComboPitch = Math.min(12, this.coinComboPitch + 1);
+      } else {
+        this.coinComboPitch = 0;
+      }
+      this.lastCoinTime = now;
+      const baseFreq = 720 * Math.pow(1.045, this.coinComboPitch);
+      this._playOsc("sine", baseFreq, 0.09, 0.09, now, 3000);
+      this._playOsc("triangle", baseFreq * 1.5, 0.11, 0.06, now + 0.03, 3500);
+    } else if (type === "powerup") {
+      [440, 554, 659, 880].forEach((f, i) => {
+        this._playOsc("sawtooth", f, 0.12, 0.07, now + i * 0.045, 2400);
+      });
+    } else if (type === "nearmiss") {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (type === "shield_break") {
+      [520, 340, 180].forEach((f, i) => {
+        this._playOsc("square", f, 0.12, 0.1, now + i * 0.04, 1500);
+      });
+    } else if (type === "crash") {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.44);
+    }
+  }
+};
+
+/**
+ * ============================================================================
+ * 3. GAME CATALOGS: SKINS, TRAILS, THEMES, UPGRADES & MISSIONS
+ * ============================================================================
+ */
+const CATALOG = {
+  skins: [
+    { id: "viper", name: "Viper MK-I", primary: "#00f3ff", secondary: "#ffffff", glow: "#00f3ff", shape: "dart", currency: "free", price: 0, perk: "Standard Chassis", scoreBonus: 0, coinBonus: 0 },
+    { id: "solar", name: "Solar Flare", primary: "#ff9500", secondary: "#fff066", glow: "#ff6a00", shape: "blade", currency: "coins", price: 500, perk: "+5% Score Bonus", scoreBonus: 0.05, coinBonus: 0 },
+    { id: "emerald", name: "Emerald Phantom", primary: "#00ff9d", secondary: "#b8ffe3", glow: "#00e676", shape: "stealth", currency: "coins", price: 1200, perk: "+10% Coins", scoreBonus: 0, coinBonus: 0.10 },
+    { id: "frost", name: "Frost Valkyrie", primary: "#7ee8fa", secondary: "#e0f7ff", glow: "#00d4ff", shape: "wing", currency: "coins", price: 2500, perk: "+10% Score Bonus", scoreBonus: 0.10, coinBonus: 0 },
+    { id: "samurai", name: "Crimson Samurai", primary: "#ff2a55", secondary: "#ffd1dc", glow: "#ff0044", shape: "blade", currency: "coins", price: 4000, perk: "+15% Coins", scoreBonus: 0, coinBonus: 0.15 },
+    { id: "void", name: "Void Dragon", primary: "#b537f2", secondary: "#f0b3ff", glow: "#9d00ff", shape: "dragon", currency: "gems", price: 40, perk: "+15% Score & Coins", scoreBonus: 0.15, coinBonus: 0.15 },
+    { id: "goldvip", name: "Cyber Gold VIP", primary: "#ffd700", secondary: "#fff8c4", glow: "#ffae00", shape: "crown", currency: "gems", price: 90, perk: "+25% Coins", scoreBonus: 0.10, coinBonus: 0.25 },
+    { id: "galaxy", name: "Galaxy Sovereign", primary: "#ff2a85", secondary: "#00f3ff", glow: "#d500f9", shape: "sovereign", currency: "ad_or_gems", adReq: 3, price: 140, perk: "+30% Score & Coins", scoreBonus: 0.30, coinBonus: 0.30 }
+  ],
+  trails: [
+    { id: "cyan", name: "Classic Cyan", colors: ["#00f3ff", "#0077ff"], currency: "free", price: 0, perk: "Standard Ion Wake" },
+    { id: "pink", name: "Plasma Pink", colors: ["#ff2a85", "#b537f2"], currency: "coins", price: 400, perk: "Synthwave Ribbon" },
+    { id: "lightning", name: "Golden Lightning", colors: ["#ffd700", "#ff6a00"], currency: "coins", price: 1000, perk: "High-Voltage Arc" },
+    { id: "matrix", name: "Matrix Code", colors: ["#00ff9d", "#006633"], currency: "coins", price: 2000, perk: "Digital Data Stream" },
+    { id: "rainbow", name: "Rainbow Overdrive", colors: ["#ff2a85", "#ffd700", "#00ff9d", "#00f3ff"], currency: "gems", price: 50, perk: "Prismatic Hyper-Trail" }
+  ],
+  themes: [
+    { id: "midnight", name: "Cyber Midnight", skyTop: "#050714", skyBot: "#121a3d", grid: "#00f3ff", horizon: "#ff2a85", currency: "free", price: 0, perk: "Neo-Tokyo Night" },
+    { id: "sunset", name: "Synthwave Sunset", skyTop: "#1a0626", skyBot: "#4a1248", grid: "#ff2a85", horizon: "#ffd700", currency: "coins", price: 800, perk: "Retro Outrun Dusk" },
+    { id: "matrix", name: "Emerald Matrix", skyTop: "#020f08", skyBot: "#082918", grid: "#00ff9d", horizon: "#00b86b", currency: "coins", price: 1800, perk: "Mainframe Core" },
+    { id: "royalgold", name: "Royal Gold", skyTop: "#140e04", skyBot: "#332208", grid: "#ffd700", horizon: "#ff8c00", currency: "gems", price: 60, perk: "VIP Golden Circuit" }
+  ],
+  upgrades: [
+    { id: "magnet", name: "🧲 Coin Magnet", desc: "Pulls coins across all 3 lanes", baseDur: 7, perLvl: 1.5, costs: [300, 750, 1500, 3000] },
+    { id: "shield", name: "🛡️ Plasma Shield", desc: "Absorbs 1 hit with EMP blast", baseDur: 8, perLvl: 2.0, costs: [350, 850, 1700, 3400] },
+    { id: "overdrive", name: "⚡ Hyper Overdrive", desc: "Invincible speed + 2X score", baseDur: 5, perLvl: 1.2, costs: [400, 950, 1900, 3800] }
+  ],
+  dailyRewards: [
+    { day: 1, type: "coins", amount: 250, label: "250 🪙" },
+    { day: 2, type: "gems", amount: 10, label: "10 💎" },
+    { day: 3, type: "coins", amount: 600, label: "600 🪙" },
+    { day: 4, type: "gems", amount: 20, label: "20 💎" },
+    { day: 5, type: "coins", amount: 1200, label: "1,200 🪙" },
+    { day: 6, type: "gems", amount: 35, label: "35 💎" },
+    { day: 7, type: "gems", amount: 75, label: "75 💎 VIP" }
+  ]
+};
+
+const MISSION_POOL = [
+  { type: "coins", target: 40, reward: 8, text: "Collect 40 Coins" },
+  { type: "coins", target: 100, reward: 15, text: "Collect 100 Coins" },
+  { type: "score", target: 1500, reward: 10, text: "Score 1,500 Points" },
+  { type: "score", target: 4000, reward: 18, text: "Score 4,000 Points" },
+  { type: "nearmiss", target: 3, reward: 12, text: "Trigger 3 Near Misses" },
+  { type: "nearmiss", target: 7, reward: 22, text: "Trigger 7 Near Misses" },
+  { type: "jumps", target: 8, reward: 10, text: "Jump 8 Times" },
+  { type: "powerups", target: 2, reward: 12, text: "Collect 2 Power-Ups" }
+];
+
+/**
+ * ============================================================================
+ * 4. PERSISTENT PLAYER SAVE STATE (LOCALSTORAGE)
+ * ============================================================================
+ */
+const SAVE_KEY = "neon_overdrive_save_v1";
+
+const SaveData = {
+  state: null,
+
+  load() {
+    const defaults = {
+      coins: 250,
+      gems: 15,
+      highScore: 0,
+      unlockedSkins: ["viper"],
+      equippedSkin: "viper",
+      galaxyAdProgress: 0,
+      unlockedTrails: ["cyan"],
+      equippedTrail: "cyan",
+      unlockedThemes: ["midnight"],
+      equippedTheme: "midnight",
+      upgrades: { magnet: 1, shield: 1, overdrive: 1 },
+      missions: [],
+      dailyDay: 1,
+      lastDailyDate: "",
+      music: true,
+      sfx: true
+    };
+
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      this.state = raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
+      this.state.upgrades = { ...defaults.upgrades, ...(this.state.upgrades || {}) };
+    } catch (e) {
+      this.state = defaults;
+    }
+
+    if (!Array.isArray(this.state.missions) || this.state.missions.length !== 3) {
+      this.generateMissions();
+    }
+
+    AudioEngine.musicEnabled = this.state.music;
+    AudioEngine.sfxEnabled = this.state.sfx;
+    this.save();
+  },
+
+  save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+    } catch (e) {}
+    UI.refreshHUD();
+  },
+
+  generateMissions() {
+    const shuffled = [...MISSION_POOL].sort(() => Math.random() - 0.5);
+    this.state.missions = shuffled.slice(0, 3).map((m, i) => ({
+      id: Date.now() + "_" + i,
+      type: m.type,
+      target: m.target,
+      progress: 0,
+      reward: m.reward,
+      text: m.text,
+      claimed: false
+    }));
+    this.save();
+  },
+
+  addMissionProgress(type, amount) {
+    let changed = false;
+    this.state.missions.forEach(m => {
+      if (!m.claimed && m.type === type && m.progress < m.target) {
+        m.progress = Math.min(m.target, m.progress + amount);
+        changed = true;
+      }
+    });
+    if (changed) this.save();
+  },
+
+  canClaimDaily() {
+    const today = new Date().toDateString();
+    return this.state.lastDailyDate !== today;
+  }
+};
+
+/**
+ * ============================================================================
+ * 5. CORE 60FPS CYBER-ARCADE ENGINE
+ * ============================================================================
+ */
+const Game = {
+  canvas: null,
+  ctx: null,
+  width: 0,
+  height: 0,
+  dpr: 1,
+
+  state: "MENU", // MENU | PLAYING | PAUSED | REVIVE_PROMPT | GAMEOVER
+  lastTime: 0,
+  elapsed: 0,
+  gridOffset: 0,
+
+  // Speed & Scoring
+  baseSpeed: 560,
+  speed: 560,
+  maxSpeed: 1280,
+  score: 0,
+  runCoins: 0,
+  nearMissCount: 0,
+  multiplier: 1.0,
+  multTimer: 0,
+  reviveUsed: false,
+  coinsDoubled: false,
+
+  // Player Physics & Lanes
+  lane: 1, // 0 = Left, 1 = Center, 2 = Right
+  visualLane: 1,
+  laneTransition: null,
+  jumpZ: 0,
+  jumpVel: 0,
+  gravity: 2700,
+  jumpForce: 860,
+  invulnTimer: 0,
+  shakeTimer: 0,
+  shakeIntensity: 0,
+
+  // Active Powerups (remaining seconds)
+  activePowerups: {
+    magnet: 0,
+    shield: 0,
+    overdrive: 0
+  },
+
+  // Entities
+  obstacles: [],
+  coins: [],
+  powerups: [],
+  boostPads: [],
+  particles: [],
+  floatingTexts: [],
+  trailHistory: [],
+  buildings: [],
+
+  spawnTimer: 0,
+  coinSpawnTimer: 0,
+  powerupSpawnTimer: 5,
+
+  init() {
+    this.canvas = document.getElementById("gameCanvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.resize();
+    window.addEventListener("resize", () => this.resize());
+    this.initSkyline();
+    this.bindInputs();
+
+    this.lastTime = performance.now();
+    requestAnimationFrame((t) => this.loop(t));
+  },
+
+  resize() {
+    const stage = document.getElementById("game-stage");
+    const rect = stage.getBoundingClientRect();
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.width = rect.width;
+    this.height = rect.height;
+    this.canvas.width = Math.floor(this.width * this.dpr);
+    this.canvas.height = Math.floor(this.height * this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  },
+
+  initSkyline() {
+    this.buildings = [];
+    for (let i = 0; i < 18; i++) {
+      this.buildings.push({
+        x: (i / 18) * 1.15 - 0.08,
+        w: 0.045 + Math.random() * 0.05,
+        h: 0.09 + Math.random() * 0.16,
+        windows: Math.floor(2 + Math.random() * 4)
+      });
+    }
+  },
+
+  startRun() {
+    AudioEngine.init();
+    AudioEngine.startMusic();
+
+    this.state = "PLAYING";
+    this.speed = this.baseSpeed;
+    this.score = 0;
+    this.runCoins = 0;
+    this.nearMissCount = 0;
+    this.multiplier = 1.0;
+    this.multTimer = 0;
+    this.reviveUsed = false;
+    this.coinsDoubled = false;
+
+    this.lane = 1;
+    this.visualLane = 1;
+    this.laneTransition = null;
+    this.jumpZ = 0;
+    this.jumpVel = 0;
+    this.invulnTimer = 0;
+    this.shakeTimer = 0;
+
+    this.activePowerups = { magnet: 0, shield: 0, overdrive: 0 };
+    this.obstacles = [];
+    this.coins = [];
+    this.powerups = [];
+    this.boostPads = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this.trailHistory = [];
+
+    this.spawnTimer = 0.65;
+    this.coinSpawnTimer = 0.3;
+    this.powerupSpawnTimer = 6.5;
+
+    UI.showScreen(null);
+    document.getElementById("btn-pause").classList.remove("hidden");
+  },
+
+  togglePause() {
+    if (this.state === "PLAYING") {
+      this.state = "PAUSED";
+      UI.showScreen("screen-pause");
+    } else if (this.state === "PAUSED") {
+      this.state = "PLAYING";
+      this.lastTime = performance.now();
+      UI.showScreen(null);
+    }
+  },
+
+  switchLane(dir) {
+    if (this.state !== "PLAYING") return;
+    const target = Math.max(0, Math.min(2, this.lane + dir));
+    if (target === this.lane) return;
+    this.lane = target;
+    this.laneTransition = {
+      from: this.visualLane,
+      to: target,
+      t: 0,
+      dur: 0.13
+    };
+    AudioEngine.playSFX("lane");
+  },
+
+  jump() {
+    if (this.state !== "PLAYING") return;
+    if (this.jumpZ <= 2) {
+      this.jumpVel = this.jumpForce;
+      AudioEngine.playSFX("jump");
+      SaveData.addMissionProgress("jumps", 1);
+      const pos = this.getPlayerScreenPos();
+      this.spawnParticles(pos.x, pos.y + 10, "#00f3ff", 10, 140);
+    }
+  },
+
+  bindInputs() {
+    // Keyboard
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.code === "ArrowLeft" || e.code === "KeyA") this.switchLane(-1);
+      else if (e.code === "ArrowRight" || e.code === "KeyD") this.switchLane(1);
+      else if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") this.jump();
+      else if (e.code === "KeyP" || e.code === "Escape") this.togglePause();
+    });
+
+    // Mobile Touch Swipe + Tap Fallback
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchHandled = false;
+
+    this.canvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      AudioEngine.init();
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchHandled = false;
+      }
+    }, { passive: false });
+
+    this.canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (touchHandled || this.state !== "PLAYING" || e.touches.length === 0) return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+      const threshold = 26;
+
+      if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+        touchHandled = true;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          this.switchLane(dx > 0 ? 1 : -1);
+        } else if (dy < -threshold) {
+          this.jump();
+        }
+      }
+    }, { passive: false });
+
+    this.canvas.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      if (!touchHandled && this.state === "PLAYING" && e.changedTouches.length > 0) {
+        const rect = this.canvas.getBoundingClientRect();
+        const relX = (e.changedTouches[0].clientX - rect.left) / rect.width;
+        if (relX < 0.36) this.switchLane(-1);
+        else if (relX > 0.64) this.switchLane(1);
+        else this.jump();
+      }
+    }, { passive: false });
+  },
+
+  // Perspective Projection Helpers
+  getRoadMetrics() {
+    const horizonY = this.height * 0.25;
+    const bottomY = this.height * 0.94;
+    const topHalfW = this.width * 0.11;
+    const botHalfW = this.width * 0.45;
+    return { horizonY, bottomY, topHalfW, botHalfW };
+  },
+
+  project(laneIndex, depth) {
+    // depth: 0 = horizon, 1 = player plane, >1 = past player
+    const { horizonY, bottomY, topHalfW, botHalfW } = this.getRoadMetrics();
+    const curved = Math.pow(Math.max(0, depth), 1.48);
+    const y = horizonY + (bottomY - horizonY) * curved;
+    const halfW = topHalfW + (botHalfW - topHalfW) * curved;
+    const laneOffset = (laneIndex - 1) * (halfW * 0.64);
+    const x = this.width * 0.5 + laneOffset;
+    const scale = 0.22 + 0.88 * curved;
+    return { x, y, scale, halfW };
+  },
+
+  getPlayerScreenPos() {
+    const p = this.project(this.visualLane, 0.92);
+    return { x: p.x, y: p.y - this.jumpZ * 0.22, scale: p.scale };
+  },
+
+  getEquippedSkin() {
+    return CATALOG.skins.find(s => s.id === SaveData.state.equippedSkin) || CATALOG.skins[0];
+  },
+
+  getEquippedTrail() {
+    return CATALOG.trails.find(t => t.id === SaveData.state.equippedTrail) || CATALOG.trails[0];
+  },
+
+  getEquippedTheme() {
+    return CATALOG.themes.find(t => t.id === SaveData.state.equippedTheme) || CATALOG.themes[0];
+  },
+
+  getUpgradeDuration(id) {
+    const u = CATALOG.upgrades.find(item => item.id === id);
+    const lvl = SaveData.state.upgrades[id] || 1;
+    return u.baseDur + (lvl - 1) * u.perLvl;
+  },
+
+  loop(now) {
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+    this.elapsed += dt;
+
+    if (this.state === "PLAYING") {
+      this.update(dt);
+    } else if (this.state === "MENU") {
+      this.gridOffset = (this.gridOffset + dt * 1.4) % 1;
+      this.updateParticles(dt);
+    }
+
+    this.render();
+    requestAnimationFrame((t) => this.loop(t));
+  },
+
+  update(dt) {
+    const skin = this.getEquippedSkin();
+
+    // Speed progression
+    this.speed = Math.min(this.maxSpeed, this.speed + dt * 11.5);
+    const effectiveSpeed = this.activePowerups.overdrive > 0 ? this.speed * 1.45 : this.speed;
+    const depthVel = effectiveSpeed / 920;
+
+    this.gridOffset = (this.gridOffset + depthVel * dt * 3.2) % 1;
+
+    // Score & Multiplier decay
+    if (this.multTimer > 0) {
+      this.multTimer -= dt;
+      if (this.multTimer <= 0) this.multiplier = 1.0;
+    }
+
+    const odMult = this.activePowerups.overdrive > 0 ? 2 : 1;
+    const scoreGain = effectiveSpeed * dt * 0.14 * this.multiplier * odMult * (1 + skin.scoreBonus);
+    this.score += scoreGain;
+
+    // Timers
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.shakeTimer > 0) this.shakeTimer -= dt;
+
+    ["magnet", "shield", "overdrive"].forEach(k => {
+      if (this.activePowerups[k] > 0) {
+        this.activePowerups[k] = Math.max(0, this.activePowerups[k] - dt);
+      }
+    });
+
+    // Smooth Cubic-Eased Lane Transition
+    if (this.laneTransition) {
+      this.laneTransition.t += dt / this.laneTransition.dur;
+      if (this.laneTransition.t >= 1) {
+        this.visualLane = this.laneTransition.to;
+        this.laneTransition = null;
+      } else {
+        const t = this.laneTransition.t;
+        const ease = 1 - Math.pow(1 - t, 3);
+        this.visualLane = this.laneTransition.from + (this.laneTransition.to - this.laneTransition.from) * ease;
+      }
+    }
+
+    // Jump Physics
+    if (this.jumpZ > 0 || this.jumpVel > 0) {
+      this.jumpZ += this.jumpVel * dt;
+      this.jumpVel -= this.gravity * dt;
+      if (this.jumpZ <= 0) {
+        this.jumpZ = 0;
+        this.jumpVel = 0;
+      }
+    }
+
+    // Trail History
+    const playerPos = this.getPlayerScreenPos();
+    this.trailHistory.unshift({ x: playerPos.x, y: playerPos.y + 12, alpha: 1 });
+    if (this.trailHistory.length > 16) this.trailHistory.pop();
+    this.trailHistory.forEach(pt => {
+      pt.y += dt * 130;
+      pt.alpha -= dt * 3.8;
+    });
+
+    // Spawners
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnWave();
+      this.spawnTimer = Math.max(0.46, 1.08 - (this.speed - this.baseSpeed) / 1150);
+    }
+
+    this.coinSpawnTimer -= dt;
+    if (this.coinSpawnTimer <= 0) {
+      this.spawnCoinLine();
+      this.coinSpawnTimer = 0.85;
+    }
+
+    this.powerupSpawnTimer -= dt;
+    if (this.powerupSpawnTimer <= 0) {
+      this.spawnPowerup();
+      this.powerupSpawnTimer = 7.5 + Math.random() * 4;
+    }
+
+    // Update Obstacles & Collisions
+    const playerDepth = 0.92;
+    for (let i = this.obstacles.length - 1; i >= 0; i--) {
+      const ob = this.obstacles[i];
+      ob.depth += depthVel * dt;
+
+      // Moving Drone logic
+      if (ob.type === "drone") {
+        ob.shiftTimer -= dt;
+        if (ob.shiftTimer <= 0 && !ob.shifted && ob.depth < 0.62) {
+          ob.shifted = true;
+          const dirs = ob.lane === 0 ? [1] : ob.lane === 2 ? [-1] : [-1, 1];
+          ob.targetLane = ob.lane + dirs[Math.floor(Math.random() * dirs.length)];
+        }
+        if (ob.targetLane !== ob.lane) {
+          const diff = ob.targetLane - ob.lane;
+          ob.lane += Math.sign(diff) * Math.min(Math.abs(diff), dt * 3.4);
+        }
+      }
+
+      // Near-Miss Check (passes player closely in adjacent lane without colliding)
+      if (!ob.nearMissed && ob.depth > playerDepth + 0.02) {
+        ob.nearMissed = true;
+        const laneDist = Math.abs(ob.lane - this.visualLane);
+        if (laneDist > 0.65 && laneDist < 1.25 && this.jumpZ < 65) {
+          this.triggerNearMiss(playerPos.x, playerPos.y - 34);
+        }
+      }
+
+      // Collision Check
+      if (Math.abs(ob.depth - playerDepth) < 0.048) {
+        const laneDiff = Math.abs(ob.lane - this.visualLane);
+        const isJumpCleared = (ob.type === "laser" && this.jumpZ > 55);
+
+        if (laneDiff < 0.44 && !isJumpCleared) {
+          if (this.activePowerups.overdrive > 0 || this.invulnTimer > 0) {
+            // Smash right through in Overdrive!
+            const p = this.project(ob.lane, ob.depth);
+            this.spawnParticles(p.x, p.y, "#00f3ff", 18, 260);
+            this.obstacles.splice(i, 1);
+            continue;
+          } else if (this.activePowerups.shield > 0) {
+            // Shield absorbs hit + EMP clears nearby hazards
+            this.activePowerups.shield = 0;
+            this.invulnTimer = 0.8;
+            this.triggerShake(0.28, 10);
+            AudioEngine.playSFX("shield_break");
+            this.addFloatingText(playerPos.x, playerPos.y - 45, "SHIELD EMP!", "#00f3ff");
+            this.spawnParticles(playerPos.x, playerPos.y, "#00f3ff", 28, 320);
+            this.obstacles = this.obstacles.filter(o => o.depth < 0.45);
+            break;
+          } else {
+            this.handleCrash(playerPos.x, playerPos.y);
+            return;
+          }
+        }
+      }
+
+      if (ob.depth > 1.18) this.obstacles.splice(i, 1);
+    }
+
+    // Update Boost Pads
+    for (let i = this.boostPads.length - 1; i >= 0; i--) {
+      const bp = this.boostPads[i];
+      bp.depth += depthVel * dt;
+      if (!bp.triggered && Math.abs(bp.depth - playerDepth) < 0.05 && Math.abs(bp.lane - this.visualLane) < 0.45 && this.jumpZ < 30) {
+        bp.triggered = true;
+        this.speed = Math.min(this.maxSpeed, this.speed + 95);
+        this.score += 120 * this.multiplier;
+        this.triggerShake(0.18, 6);
+        AudioEngine.playSFX("powerup");
+        this.addFloatingText(playerPos.x, playerPos.y - 36, "SPEED BOOST +120", "#00ff9d");
+        this.spawnParticles(playerPos.x, playerPos.y, "#00ff9d", 16, 220);
+      }
+      if (bp.depth > 1.18) this.boostPads.splice(i, 1);
+    }
+
+    // Update Coins & Magnet Pull
+    for (let i = this.coins.length - 1; i >= 0; i--) {
+      const c = this.coins[i];
+      c.depth += depthVel * dt;
+
+      if (this.activePowerups.magnet > 0 && c.depth > 0.28 && c.depth < 1.02) {
+        c.lane += (this.visualLane - c.lane) * Math.min(1, dt * 11);
+        c.depth += (playerDepth - c.depth) * Math.min(1, dt * 7);
+      }
+
+      if (Math.abs(c.depth - playerDepth) < 0.055 && Math.abs(c.lane - this.visualLane) < 0.48) {
+        const bonusMult = 1 + skin.coinBonus;
+        const gained = Math.max(1, Math.round(1 * bonusMult));
+        this.runCoins += gained;
+        this.score += 15 * this.multiplier;
+        AudioEngine.playSFX("coin");
+        SaveData.addMissionProgress("coins", gained);
+
+        const cp = this.project(c.lane, c.depth);
+        this.spawnParticles(cp.x, cp.y - 12, "#ffd700", 8, 130);
+        this.coins.splice(i, 1);
+        continue;
+      }
+
+      if (c.depth > 1.15) this.coins.splice(i, 1);
+    }
+
+    // Update Powerups
+    for (let i = this.powerups.length - 1; i >= 0; i--) {
+      const pu = this.powerups[i];
+      pu.depth += depthVel * dt;
+
+      if (Math.abs(pu.depth - playerDepth) < 0.058 && Math.abs(pu.lane - this.visualLane) < 0.5) {
+        const dur = this.getUpgradeDuration(pu.type);
+        this.activePowerups[pu.type] = dur;
+        AudioEngine.playSFX("powerup");
+        SaveData.addMissionProgress("powerups", 1);
+
+        const labels = {
+          magnet: "COIN MAGNET!",
+          shield: "PLASMA SHIELD!",
+          overdrive: "HYPER OVERDRIVE!"
+        };
+        const colors = { magnet: "#ffd700", shield: "#00f3ff", overdrive: "#ff2a85" };
+        this.addFloatingText(playerPos.x, playerPos.y - 46, labels[pu.type], colors[pu.type]);
+        this.spawnParticles(playerPos.x, playerPos.y, colors[pu.type], 22, 260);
+        if (pu.type === "overdrive") this.triggerShake(0.25, 7);
+
+        this.powerups.splice(i, 1);
+        continue;
+      }
+
+      if (pu.depth > 1.15) this.powerups.splice(i, 1);
+    }
+
+    this.updateParticles(dt);
+    this.updateFloatingTexts(dt);
+    UI.updateRunHUD();
+  },
+
+  spawnWave() {
+    const pattern = Math.random();
+    if (pattern < 0.42) {
+      // Two blocked lanes, one open lane (or jumpable laser)
+      const openLane = Math.floor(Math.random() * 3);
+      for (let l = 0; l < 3; l++) {
+        if (l === openLane) {
+          if (Math.random() < 0.35) {
+            this.boostPads.push({ lane: l, depth: 0.02, triggered: false });
+          }
+          continue;
+        }
+        const type = Math.random() < 0.45 ? "laser" : "barrier";
+        this.obstacles.push({ lane: l, targetLane: l, depth: 0.02, type, shiftTimer: 0.5, shifted: false, nearMissed: false });
+      }
+    } else if (pattern < 0.76) {
+      // Single Moving Patrol Drone
+      const lane = Math.floor(Math.random() * 3);
+      this.obstacles.push({
+        lane,
+        targetLane: lane,
+        depth: 0.02,
+        type: "drone",
+        shiftTimer: 0.42,
+        shifted: false,
+        nearMissed: false
+      });
+    } else {
+      // Low Laser Hurdle across 2 lanes
+      const safeLane = Math.floor(Math.random() * 3);
+      for (let l = 0; l < 3; l++) {
+        if (l !== safeLane) {
+          this.obstacles.push({ lane: l, targetLane: l, depth: 0.02, type: "laser", shiftTimer: 0, shifted: false, nearMissed: false });
+        }
+      }
+    }
+  },
+
+  spawnCoinLine() {
+    const lane = Math.floor(Math.random() * 3);
+    const count = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      this.coins.push({
+        lane,
+        depth: 0.02 - i * 0.048
+      });
+    }
+  },
+
+  spawnPowerup() {
+    const types = ["magnet", "shield", "overdrive"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const lane = Math.floor(Math.random() * 3);
+    this.powerups.push({ lane, depth: 0.02, type });
+  },
+
+  triggerNearMiss(x, y) {
+    this.nearMissCount++;
+    this.multiplier = Math.min(5.0, +(this.multiplier + 0.5).toFixed(1));
+    this.multTimer = 4.5;
+    const bonus = Math.round(75 * this.multiplier);
+    this.score += bonus;
+    AudioEngine.playSFX("nearmiss");
+    SaveData.addMissionProgress("nearmiss", 1);
+    this.addFloatingText(x, y, `NEAR MISS! +${bonus}`, "#ff2a85");
+    this.spawnParticles(x, y + 20, "#ff2a85", 14, 190);
+  },
+
+  handleCrash(x, y) {
+    AudioEngine.playSFX("crash");
+    this.triggerShake(0.4, 14);
+    this.spawnParticles(x, y, "#ff2a55", 36, 360);
+    document.getElementById("btn-pause").classList.add("hidden");
+
+    if (!this.reviveUsed) {
+      this.state = "REVIVE_PROMPT";
+      UI.showScreen("screen-revive");
+    } else {
+      this.finalizeGameOver();
+    }
+  },
+
+  revivePlayer() {
+    this.reviveUsed = true;
+    this.state = "PLAYING";
+    this.invulnTimer = 2.5;
+    this.activePowerups.shield = 2.5;
+    this.obstacles = this.obstacles.filter(o => o.depth < 0.35);
+    this.lastTime = performance.now();
+    UI.showScreen(null);
+    document.getElementById("btn-pause").classList.remove("hidden");
+    AudioEngine.playSFX("powerup");
+    UI.toast("REVIVED! 2.5s SHIELD ACTIVE");
+  },
+
+  finalizeGameOver() {
+    this.state = "GAMEOVER";
+    const finalScore = Math.floor(this.score);
+    SaveData.addMissionProgress("score", finalScore);
+
+    const isNewBest = finalScore > SaveData.state.highScore;
+    if (isNewBest) {
+      SaveData.state.highScore = finalScore;
+    }
+
+    SaveData.state.coins += this.runCoins;
+    SaveData.save();
+
+    AdManager.showInterstitialAd(() => {
+      UI.openGameOver(finalScore, this.runCoins, isNewBest);
+    });
+  },
+
+  triggerShake(dur, intensity) {
+    this.shakeTimer = dur;
+    this.shakeIntensity = intensity;
+  },
+
+  spawnParticles(x, y, color, count, speed) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      this.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.3,
+        maxLife: 0.65,
+        size: 2.5 + Math.random() * 3.5,
+        color
+      });
+    }
+  },
+
+  updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+  },
+
+  addFloatingText(x, y, text, color) {
+    this.floatingTexts.push({ x, y, text, color, life: 0.95 });
+  },
+
+  updateFloatingTexts(dt) {
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.y -= 48 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+    }
+  },
+
+  /**
+   * ==========================================================================
+   * 6. 2D CANVAS PERSPECTIVE RENDERING
+   * ==========================================================================
+   */
+  render() {
+    const ctx = this.ctx;
+    const w = this.width;
+    const h = this.height;
+    const theme = this.getEquippedTheme();
+    const { horizonY, bottomY, topHalfW, botHalfW } = this.getRoadMetrics();
+
+    ctx.save();
+    if (this.shakeTimer > 0) {
+      const mag = this.shakeIntensity * (this.shakeTimer / 0.4);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // 1. Synthwave Sky Gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 20);
+    skyGrad.addColorStop(0, theme.skyTop);
+    skyGrad.addColorStop(1, theme.skyBot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, horizonY + 20);
+
+    // 2. Retro Horizon Sun
+    const sunR = Math.min(w * 0.22, 92);
+    const sunY = horizonY - sunR * 0.22;
+    const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, horizonY);
+    sunGrad.addColorStop(0, theme.horizon);
+    sunGrad.addColorStop(1, theme.grid);
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(w * 0.5, sunY, sunR, Math.PI, 0);
+    ctx.fill();
+
+    // Sun Scanlines
+    ctx.fillStyle = theme.skyBot;
+    for (let s = 1; s <= 4; s++) {
+      const sy = horizonY - s * (sunR * 0.17);
+      ctx.fillRect(w * 0.5 - sunR, sy, sunR * 2, 1.5 + s * 0.6);
+    }
+
+    // 3. Parallax Cyber Skyline
+    ctx.fillStyle = "rgba(6, 9, 22, 0.92)";
+    this.buildings.forEach(b => {
+      const bx = b.x * w;
+      const bw = b.w * w;
+      const bh = b.h * h;
+      ctx.fillRect(bx, horizonY - bh, bw, bh);
+      ctx.strokeStyle = theme.grid + "33";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, horizonY - bh, bw, bh);
+    });
+
+    // 4. Perspective Cyber Highway Floor
+    ctx.fillStyle = "#060814";
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 - topHalfW, horizonY);
+    ctx.lineTo(w * 0.5 + topHalfW, horizonY);
+    ctx.lineTo(w * 0.5 + botHalfW, bottomY + 50);
+    ctx.lineTo(w * 0.5 - botHalfW, bottomY + 50);
+    ctx.closePath();
+    const roadGrad = ctx.createLinearGradient(0, horizonY, 0, bottomY);
+    roadGrad.addColorStop(0, "#0b1026");
+    roadGrad.addColorStop(1, "#070a18");
+    ctx.fillStyle = roadGrad;
+    ctx.fill();
+
+    // Horizontal Perspective Grid Lines
+    ctx.strokeStyle = theme.grid + "44";
+    ctx.lineWidth = 1.2;
+    const rows = 14;
+    for (let r = 0; r < rows; r++) {
+      const d = (r + this.gridOffset) / rows;
+      const curved = Math.pow(d, 1.48);
+      const y = horizonY + (bottomY - horizonY) * curved;
+      const hw = topHalfW + (botHalfW - topHalfW) * curved;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 - hw, y);
+      ctx.lineTo(w * 0.5 + hw, y);
+      ctx.stroke();
+    }
+
+    // Lane Dividers & Outer Neon Rails
+    const laneEdges = [-1, -0.33, 0.33, 1];
+    laneEdges.forEach((edge, idx) => {
+      const isOuter = idx === 0 || idx === 3;
+      ctx.strokeStyle = isOuter ? theme.horizon : theme.grid + "66";
+      ctx.lineWidth = isOuter ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 + topHalfW * edge, horizonY);
+      ctx.lineTo(w * 0.5 + botHalfW * edge, bottomY + 40);
+      ctx.stroke();
+    });
+
+    // 5. Render Boost Pads
+    this.boostPads.forEach(bp => {
+      if (bp.depth <= 0) return;
+      const p = this.project(bp.lane, bp.depth);
+      const padW = 36 * p.scale;
+      const padH = 22 * p.scale;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = "rgba(0, 255, 157, 0.25)";
+      ctx.strokeStyle = "#00ff9d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-padW * 0.5, -padH * 0.5, padW, padH, 6 * p.scale);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 6. Depth-Sorted Coins, Powerups & Obstacles
+    const renderQueue = [];
+    this.coins.forEach(c => { if (c.depth > 0) renderQueue.push({ kind: "coin", depth: c.depth, obj: c }); });
+    this.powerups.forEach(pu => { if (pu.depth > 0) renderQueue.push({ kind: "powerup", depth: pu.depth, obj: pu }); });
+    this.obstacles.forEach(ob => { if (ob.depth > 0) renderQueue.push({ kind: "obstacle", depth: ob.depth, obj: ob }); });
+    renderQueue.sort((a, b) => a.depth - b.depth);
+
+    renderQueue.forEach(item => {
+      if (item.kind === "coin") this.drawCoin(item.obj);
+      else if (item.kind === "powerup") this.drawPowerup(item.obj);
+      else if (item.kind === "obstacle") this.drawObstacle(item.obj);
+    });
+
+    // 7. Player Neon Trail & Runner Ship
+    this.drawTrail();
+    this.drawPlayer();
+
+    // 8. Speed Lines during Overdrive / High Velocity
+    if (this.state === "PLAYING" && (this.activePowerups.overdrive > 0 || this.speed > 860)) {
+      ctx.strokeStyle = this.activePowerups.overdrive > 0 ? "rgba(255, 42, 133, 0.32)" : "rgba(0, 243, 255, 0.18)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const lx = ((i * 97 + this.elapsed * 200) % w);
+        const ly = ((this.elapsed * 1400 + i * 130) % h);
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx, ly + 42);
+        ctx.stroke();
+      }
+    }
+
+    // 9. Particles & Floating Popups
+    this.particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    this.floatingTexts.forEach(ft => {
+      ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+      ctx.font = "900 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = ft.color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.shadowBlur = 0;
+    });
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  },
+
+  drawCoin(c) {
+    const ctx = this.ctx;
+    const p = this.project(c.lane, c.depth);
+    const r = 12 * p.scale;
+    const spinW = Math.max(0.28, Math.abs(Math.cos(this.elapsed * 6 + c.depth * 8)));
+
+    // Magnet Arc Effect
+    if (this.activePowerups.magnet > 0 && c.depth > 0.32) {
+      const pp = this.getPlayerScreenPos();
+      ctx.strokeStyle = "rgba(255, 215, 0, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - r);
+      ctx.lineTo(pp.x, pp.y);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(p.x, p.y - r * 1.1);
+    ctx.fillStyle = "#ffd700";
+    ctx.shadowColor = "#ffae00";
+    ctx.shadowBlur = 10 * p.scale;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * spinW, r, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#fff6a8";
+    ctx.lineWidth = 1.5 * p.scale;
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  drawPowerup(pu) {
+    const ctx = this.ctx;
+    const p = this.project(pu.lane, pu.depth);
+    const r = 17 * p.scale;
+    const bob = Math.sin(this.elapsed * 7) * 5 * p.scale;
+    const palette = {
+      magnet: { bg: "#ffd700", icon: "🧲" },
+      shield: { bg: "#00f3ff", icon: "🛡️" },
+      overdrive: { bg: "#ff2a85", icon: "⚡" }
+    }[pu.type];
+
+    ctx.save();
+    ctx.translate(p.x, p.y - r * 1.2 + bob);
+    ctx.strokeStyle = palette.bg;
+    ctx.fillStyle = "rgba(10, 15, 35, 0.88)";
+    ctx.shadowColor = palette.bg;
+    ctx.shadowBlur = 16 * p.scale;
+    ctx.lineWidth = 2.5 * p.scale;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.font = `${Math.round(15 * p.scale)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(palette.icon, 0, 1);
+    ctx.restore();
+  },
+
+  drawObstacle(ob) {
+    const ctx = this.ctx;
+    const p = this.project(ob.lane, ob.depth);
+    const w = 48 * p.scale;
+    const h = 44 * p.scale;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    if (ob.type === "barrier") {
+      // Heavy Neon Cyber Blockade
+      ctx.fillStyle = "#1b0b24";
+      ctx.strokeStyle = "#ff2a55";
+      ctx.shadowColor = "#ff2a55";
+      ctx.shadowBlur = 14 * p.scale;
+      ctx.lineWidth = 2.5 * p.scale;
+
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.5, -h, w, h, 6 * p.scale);
+      ctx.fill();
+      ctx.stroke();
+
+      // Hazard Chevron Stripes
+      ctx.fillStyle = "#ff2a55";
+      ctx.fillRect(-w * 0.36, -h * 0.72, w * 0.72, h * 0.16);
+      ctx.fillRect(-w * 0.36, -h * 0.38, w * 0.72, h * 0.16);
+    } else if (ob.type === "laser") {
+      // Low Jumpable Laser Gate
+      const postW = 7 * p.scale;
+      const laserH = 18 * p.scale;
+      ctx.fillStyle = "#ff9500";
+      ctx.fillRect(-w * 0.52, -laserH * 1.4, postW, laserH * 1.4);
+      ctx.fillRect(w * 0.52 - postW, -laserH * 1.4, postW, laserH * 1.4);
+
+      ctx.strokeStyle = "#00ff9d";
+      ctx.shadowColor = "#00ff9d";
+      ctx.shadowBlur = 12 * p.scale;
+      ctx.lineWidth = 4 * p.scale;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.48, -laserH * 0.85);
+      ctx.lineTo(w * 0.48, -laserH * 0.85);
+      ctx.stroke();
+    } else if (ob.type === "drone") {
+      // Patrol Drone with Lane-Shift Indicator
+      const hover = Math.sin(this.elapsed * 12) * 4 * p.scale;
+      ctx.translate(0, -h * 0.65 + hover);
+
+      ctx.fillStyle = "#1d1038";
+      ctx.strokeStyle = "#b537f2";
+      ctx.shadowColor = "#b537f2";
+      ctx.shadowBlur = 15 * p.scale;
+      ctx.lineWidth = 2.5 * p.scale;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.35);
+      ctx.lineTo(w * 0.55, 0);
+      ctx.lineTo(0, h * 0.35);
+      ctx.lineTo(-w * 0.55, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing Red Eye
+      ctx.fillStyle = "#ff2a55";
+      ctx.beginPath();
+      ctx.arc(0, 0, 6 * p.scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  },
+
+  drawTrail() {
+    const ctx = this.ctx;
+    const trail = this.getEquippedTrail();
+    if (this.trailHistory.length < 2) return;
+
+    for (let i = 0; i < this.trailHistory.length - 1; i++) {
+      const pt = this.trailHistory[i];
+      if (pt.alpha <= 0) continue;
+      const color = trail.colors[i % trail.colors.length];
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = pt.alpha * 0.55;
+      ctx.lineWidth = Math.max(2, (1 - i / this.trailHistory.length) * 14);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(this.trailHistory[i + 1].x, this.trailHistory[i + 1].y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  },
+
+  drawPlayer() {
+    const ctx = this.ctx;
+    const skin = this.getEquippedSkin();
+    const ground = this.project(this.visualLane, 0.92);
+    const pos = this.getPlayerScreenPos();
+    const s = pos.scale;
+
+    // Blink during post-revive invulnerability
+    if (this.invulnTimer > 0 && Math.floor(this.elapsed * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // Ground Shadow (scales smaller when jumping)
+    const shadowScale = Math.max(0.45, 1 - this.jumpZ / 220);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(ground.x, ground.y + 8, 22 * s * shadowScale, 8 * s * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    const tilt = this.laneTransition ? (this.laneTransition.to - this.laneTransition.from) * 0.22 : 0;
+    ctx.rotate(tilt);
+
+    // Thruster Flame
+    const flameLen = (14 + Math.random() * 10) * s;
+    ctx.fillStyle = this.activePowerups.overdrive > 0 ? "#ff2a85" : skin.primary;
+    ctx.beginPath();
+    ctx.moveTo(-8 * s, 12 * s);
+    ctx.lineTo(0, 12 * s + flameLen);
+    ctx.lineTo(8 * s, 12 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cyber Craft Chassis
+    ctx.fillStyle = "#0b1128";
+    ctx.strokeStyle = skin.primary;
+    ctx.shadowColor = skin.glow;
+    ctx.shadowBlur = 18 * s;
+    ctx.lineWidth = 2.8 * s;
+
+    ctx.beginPath();
+    ctx.moveTo(0, -32 * s);
+    ctx.lineTo(24 * s, 12 * s);
+    ctx.lineTo(9 * s, 7 * s);
+    ctx.lineTo(0, 14 * s);
+    ctx.lineTo(-9 * s, 7 * s);
+    ctx.lineTo(-24 * s, 12 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner Cockpit Core
+    ctx.fillStyle = skin.secondary;
+    ctx.beginPath();
+    ctx.moveTo(0, -18 * s);
+    ctx.lineTo(7 * s, 2 * s);
+    ctx.lineTo(0, -2 * s);
+    ctx.lineTo(-7 * s, 2 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Active Plasma Shield Hex Bubble
+    if (this.activePowerups.shield > 0) {
+      ctx.strokeStyle = "#00f3ff";
+      ctx.fillStyle = "rgba(0, 243, 255, 0.14)";
+      ctx.lineWidth = 2.5 * s;
+      ctx.beginPath();
+      ctx.arc(0, -8 * s, 36 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+};
+
+/**
+ * ============================================================================
+ * 7. UI CONTROLLER, SHOP, UPGRADES, MISSIONS & DAILY REWARDS
+ * ============================================================================
+ */
+const UI = {
+  currentShopTab: "skins",
+
+  init() {
+    this.bindButtons();
+    this.refreshHUD();
+  },
+
+  bindButtons() {
+    document.getElementById("btn-start").onclick = () => Game.startRun();
+    document.getElementById("btn-play-again").onclick = () => Game.startRun();
+    document.getElementById("btn-restart-pause").onclick = () => Game.startRun();
+    document.getElementById("btn-resume").onclick = () => Game.togglePause();
+    document.getElementById("btn-pause").onclick = () => Game.togglePause();
+
+    document.getElementById("btn-quit-menu").onclick = () => {
+      Game.state = "MENU";
+      document.getElementById("btn-pause").classList.add("hidden");
+      this.showScreen("screen-menu");
+    };
+
+    document.getElementById("btn-go-menu").onclick = () => {
+      Game.state = "MENU";
+      this.showScreen("screen-menu");
+    };
+
+    // Audio toggles
+    document.getElementById("btn-music").onclick = () => {
+      AudioEngine.musicEnabled = !AudioEngine.musicEnabled;
+      SaveData.state.music = AudioEngine.musicEnabled;
+      SaveData.save();
+    };
+
+    document.getElementById("btn-sfx").onclick = () => {
+      AudioEngine.sfxEnabled = !AudioEngine.sfxEnabled;
+      SaveData.state.sfx = AudioEngine.sfxEnabled;
+      SaveData.save();
+    };
+
+    // Revive & Game Over Ad Placements
+    document.getElementById("btn-watch-revive").onclick = () => {
+      AdManager.showRewardedAd("revive", () => Game.revivePlayer());
+    };
+
+    document.getElementById("btn-skip-revive").onclick = () => {
+      Game.finalizeGameOver();
+    };
+
+    document.getElementById("btn-double-coins").onclick = () => {
+      if (Game.coinsDoubled) return;
+      AdManager.showRewardedAd("double_coins", () => {
+        Game.coinsDoubled = true;
+        SaveData.state.coins += Game.runCoins;
+        SaveData.save();
+        document.getElementById("go-coins").textContent = `+${Game.runCoins * 2}`;
+        const btn = document.getElementById("btn-double-coins");
+        btn.disabled = true;
+        btn.textContent = "✓ COINS DOUBLED!";
+        this.toast(`+${Game.runCoins} BONUS COINS ADDED!`);
+      });
+    };
+
+    // Shop Navigation & Rewarded Currency Buttons
+    document.getElementById("btn-open-shop").onclick = () => {
+      this.renderShop();
+      this.showScreen("screen-shop");
+    };
+
+    document.querySelectorAll("[data-shoptab]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("[data-shoptab]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.currentShopTab = btn.dataset.shoptab;
+        this.renderShop();
+      };
+    });
+
+    document.getElementById("btn-ad-coins").onclick = () => {
+      AdManager.showRewardedAd("free_coins", () => {
+        SaveData.state.coins += 200;
+        SaveData.save();
+        this.renderShop();
+        this.toast("+200 COINS CREDITED!");
+      });
+    };
+
+    document.getElementById("btn-ad-gems").onclick = () => {
+      AdManager.showRewardedAd("free_gems", () => {
+        SaveData.state.gems += 5;
+        SaveData.save();
+        this.renderShop();
+        this.toast("+5 GEMS CREDITED!");
+      });
+    };
+
+    // Upgrades, Missions, Daily
+    document.getElementById("btn-open-upgrades").onclick = () => {
+      this.renderUpgrades();
+      this.showScreen("screen-upgrades");
+    };
+
+    document.getElementById("btn-open-missions").onclick = () => {
+      this.renderMissions();
+      this.showScreen("screen-missions");
+    };
+
+    document.getElementById("btn-refresh-missions").onclick = () => {
+      AdManager.showRewardedAd("refresh_missions", () => {
+        SaveData.generateMissions();
+        this.renderMissions();
+        this.toast("NEW MISSIONS UNLOCKED!");
+      });
+    };
+
+    document.getElementById("btn-open-daily").onclick = () => {
+      this.renderDaily();
+      this.showScreen("screen-daily");
+    };
+
+    document.getElementById("btn-claim-daily").onclick = () => this.claimDaily();
+
+    // Modal Close Buttons
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.onclick = () => this.showScreen("screen-menu");
+    });
+  },
+
+  showScreen(id) {
+    document.querySelectorAll(".overlay-screen").forEach(el => el.classList.add("hidden"));
+    if (id) document.getElementById(id).classList.remove("hidden");
+    this.refreshHUD();
+  },
+
+  refreshHUD() {
+    const s = SaveData.state;
+    document.getElementById("hud-coins").textContent = s.coins.toLocaleString();
+    document.getElementById("hud-gems").textContent = s.gems.toLocaleString();
+    document.getElementById("menu-best").textContent = s.highScore.toLocaleString();
+
+    const activeSkin = CATALOG.skins.find(sk => sk.id === s.equippedSkin);
+    document.getElementById("menu-skin-name").textContent = activeSkin ? activeSkin.name : "Viper MK-I";
+
+    document.getElementById("btn-music").classList.toggle("muted", !s.music);
+    document.getElementById("btn-sfx").classList.toggle("muted", !s.sfx);
+
+    const hasMissionClaim = s.missions.some(m => !m.claimed && m.progress >= m.target);
+    document.getElementById("dot-missions").classList.toggle("hidden", !hasMissionClaim);
+    document.getElementById("dot-daily").classList.toggle("hidden", !SaveData.canClaimDaily());
+  },
+
+  updateRunHUD() {
+    document.getElementById("hud-score").textContent = Math.floor(Game.score).toLocaleString();
+    document.getElementById("hud-mult").textContent = `${Game.multiplier.toFixed(1)}x • ${Game.runCoins} 🪙`;
+
+    const puHud = document.getElementById("powerup-hud");
+    const items = [
+      { key: "magnet", label: "🧲 MAGNET", color: "#ffd700" },
+      { key: "shield", label: "🛡️ SHIELD", color: "#00f3ff" },
+      { key: "overdrive", label: "⚡ OVERDRIVE", color: "#ff2a85" }
+    ];
+
+    let html = "";
+    items.forEach(it => {
+      const rem = Game.activePowerups[it.key];
+      if (rem > 0) {
+        const max = Game.getUpgradeDuration(it.key);
+        const pct = Math.min(100, (rem / max) * 100);
+        html += `
+          <div class="pu-bar-wrap">
+            <div class="pu-label" style="color:${it.color}">
+              <span>${it.label}</span>
+              <span>${rem.toFixed(1)}s</span>
+            </div>
+            <div class="pu-track">
+              <div class="pu-fill" style="width:${pct}%; background:${it.color}"></div>
+            </div>
+          </div>
+        `;
+      }
+    });
+    puHud.innerHTML = html;
+  },
+
+  openGameOver(score, coins, isNewBest) {
+    document.getElementById("go-score").textContent = score.toLocaleString();
+    document.getElementById("go-best").textContent = SaveData.state.highScore.toLocaleString();
+    document.getElementById("go-coins").textContent = `+${coins}`;
+    document.getElementById("go-new-best").style.display = isNewBest ? "inline-block" : "none";
+
+    const dblBtn = document.getElementById("btn-double-coins");
+    dblBtn.disabled = coins <= 0;
+    dblBtn.textContent = coins > 0 ? `🎬 WATCH AD FOR 2X COINS (+${coins})` : "NO COINS TO DOUBLE";
+
+    this.showScreen("screen-gameover");
+  },
+
+  renderShop() {
+    const grid = document.getElementById("shop-grid");
+    const s = SaveData.state;
+    grid.innerHTML = "";
+
+    if (this.currentShopTab === "skins") {
+      CATALOG.skins.forEach(item => {
+        const unlocked = s.unlockedSkins.includes(item.id);
+        const equipped = s.equippedSkin === item.id;
+        const card = document.createElement("div");
+        card.className = `item-card ${equipped ? "equipped" : ""}`;
+
+        let btnHtml = "";
+        if (equipped) {
+          btnHtml = `<button class="item-action equipped">EQUIPPED</button>`;
+        } else if (unlocked) {
+          btnHtml = `<button class="item-action equip">EQUIP</button>`;
+        } else if (item.currency === "ad_or_gems") {
+          btnHtml = `
+            <button class="item-action buy-ad" data-adunlock="1">🎬 AD (${s.galaxyAdProgress}/${item.adReq})</button>
+            <button class="item-action buy-gem" data-gemunlock="1" style="margin-top:4px;">💎 ${item.price}</button>
+          `;
+        } else if (item.currency === "coins") {
+          btnHtml = `<button class="item-action buy-coin">🪙 ${item.price.toLocaleString()}</button>`;
+        } else {
+          btnHtml = `<button class="item-action buy-gem">💎 ${item.price}</button>`;
+        }
+
+        card.innerHTML = `
+          <div class="item-preview" style="box-shadow: inset 0 0 16px ${item.glow}55;">
+            <svg width="36" height="36" viewBox="-30 -35 60 55">
+              <polygon points="0,-32 24,12 0,6 -24,12" fill="#0c1229" stroke="${item.primary}" stroke-width="3.5"/>
+              <polygon points="0,-16 7,2 -7,2" fill="${item.secondary}"/>
+            </svg>
+          </div>
+          <div class="item-name">${item.name}</div>
+          <div class="item-perk">${item.perk}</div>
+          ${btnHtml}
+        `;
+
+        card.querySelectorAll("button").forEach(btn => {
+          btn.onclick = () => {
+            if (equipped) return;
+            if (unlocked) {
+              s.equippedSkin = item.id;
+              SaveData.save();
+              this.renderShop();
+              return;
+            }
+            if (btn.dataset.adunlock) {
+              AdManager.showRewardedAd("unlock_skin", () => {
+                s.galaxyAdProgress++;
+                if (s.galaxyAdProgress >= item.adReq) {
+                  s.unlockedSkins.push(item.id);
+                  s.equippedSkin = item.id;
+                  this.toast(`${item.name} UNLOCKED!`);
+                } else {
+                  this.toast(`PROGRESS: ${s.galaxyAdProgress}/${item.adReq} ADS`);
+                }
+                SaveData.save();
+                this.renderShop();
+              });
+              return;
+            }
+            if (item.currency === "coins") {
+              if (s.coins < item.price) return this.toast("NOT ENOUGH COINS!");
+              s.coins -= item.price;
+            } else {
+              if (s.gems < item.price) return this.toast("NOT ENOUGH GEMS!");
+              s.gems -= item.price;
+            }
+            s.unlockedSkins.push(item.id);
+            s.equippedSkin = item.id;
+            AudioEngine.playSFX("powerup");
+            SaveData.save();
+            this.renderShop();
+            this.toast(`UNLOCKED ${item.name}!`);
+          };
+        });
+
+        grid.appendChild(card);
+      });
+    } else if (this.currentShopTab === "trails") {
+      CATALOG.trails.forEach(item => {
+        const unlocked = s.unlockedTrails.includes(item.id);
+        const equipped = s.equippedTrail === item.id;
+        const grad = `linear-gradient(135deg, ${item.colors.join(",")})`;
+        const card = document.createElement("div");
+        card.className = `item-card ${equipped ? "equipped" : ""}`;
+
+        let btnClass = equipped ? "equipped" : unlocked ? "equip" : item.currency === "coins" ? "buy-coin" : "buy-gem";
+        let btnText = equipped ? "EQUIPPED" : unlocked ? "EQUIP" : item.currency === "coins" ? `🪙 ${item.price}` : `💎 ${item.price}`;
+
+        card.innerHTML = `
+          <div class="item-preview">
+            <div style="width:32px; height:32px; border-radius:99px; background:${grad}; box-shadow:0 0 14px ${item.colors[0]};"></div>
+          </div>
+          <div class="item-name">${item.name}</div>
+          <div class="item-perk">${item.perk}</div>
+          <button class="item-action ${btnClass}">${btnText}</button>
+        `;
+
+        card.querySelector("button").onclick = () => {
+          if (equipped) return;
+          if (unlocked) {
+            s.equippedTrail = item.id;
+            SaveData.save();
+            this.renderShop();
+            return;
+          }
+          if (item.currency === "coins") {
+            if (s.coins < item.price) return this.toast("NOT ENOUGH COINS!");
+            s.coins -= item.price;
+          } else {
+            if (s.gems < item.price) return this.toast("NOT ENOUGH GEMS!");
+            s.gems -= item.price;
+          }
+          s.unlockedTrails.push(item.id);
+          s.equippedTrail = item.id;
+          AudioEngine.playSFX("powerup");
+          SaveData.save();
+          this.renderShop();
+          this.toast(`UNLOCKED ${item.name}!`);
+        };
+        grid.appendChild(card);
+      });
+    } else if (this.currentShopTab === "themes") {
+      CATALOG.themes.forEach(item => {
+        const unlocked = s.unlockedThemes.includes(item.id);
+        const equipped = s.equippedTheme === item.id;
+        const card = document.createElement("div");
+        card.className = `item-card ${equipped ? "equipped" : ""}`;
+
+        let btnClass = equipped ? "equipped" : unlocked ? "equip" : item.currency === "coins" ? "buy-coin" : "buy-gem";
+        let btnText = equipped ? "EQUIPPED" : unlocked ? "EQUIP" : item.currency === "coins" ? `🪙 ${item.price}` : `💎 ${item.price}`;
+
+        card.innerHTML = `
+          <div class="item-preview" style="background:linear-gradient(180deg, ${item.skyTop}, ${item.skyBot}); border:2px solid ${item.grid};">
+            <div style="width:24px; height:24px; border-radius:50%; background:${item.horizon};"></div>
+          </div>
+          <div class="item-name">${item.name}</div>
+          <div class="item-perk">${item.perk}</div>
+          <button class="item-action ${btnClass}">${btnText}</button>
+        `;
+
+        card.querySelector("button").onclick = () => {
+          if (equipped) return;
+          if (unlocked) {
+            s.equippedTheme = item.id;
+            SaveData.save();
+            this.renderShop();
+            return;
+          }
+          if (item.currency === "coins") {
+            if (s.coins < item.price) return this.toast("NOT ENOUGH COINS!");
+            s.coins -= item.price;
+          } else {
+            if (s.gems < item.price) return this.toast("NOT ENOUGH GEMS!");
+            s.gems -= item.price;
+          }
+          s.unlockedThemes.push(item.id);
+          s.equippedTheme = item.id;
+          AudioEngine.playSFX("powerup");
+          SaveData.save();
+          this.renderShop();
+          this.toast(`UNLOCKED ${item.name}!`);
+        };
+        grid.appendChild(card);
+      });
+    }
+  },
+
+  renderUpgrades() {
+    const list = document.getElementById("upgrades-list");
+    const s = SaveData.state;
+    list.innerHTML = "";
+
+    CATALOG.upgrades.forEach(u => {
+      const lvl = s.upgrades[u.id] || 1;
+      const isMax = lvl >= 5;
+      const cost = isMax ? 0 : u.costs[lvl - 1];
+      const dur = (u.baseDur + (lvl - 1) * u.perLvl).toFixed(1);
+
+      let pips = "";
+      for (let i = 1; i <= 5; i++) {
+        pips += `<div class="pip ${i <= lvl ? "filled" : ""}"></div>`;
+      }
+
+      const row = document.createElement("div");
+      row.className = "upg-row";
+      row.innerHTML = `
+        <div class="upg-info">
+          <h4>${u.name} <span style="color:var(--cyan);">Lv.${lvl}/5</span></h4>
+          <p>${u.desc} (${dur}s)</p>
+          <div class="pip-row">${pips}</div>
+        </div>
+        <button class="item-action ${isMax ? "equipped" : "buy-coin"}" style="width:auto; padding:9px 12px;" ${isMax ? "disabled" : ""}>
+          ${isMax ? "MAXED" : `🪙 ${cost}`}
+        </button>
+      `;
+
+      if (!isMax) {
+        row.querySelector("button").onclick = () => {
+          if (s.coins < cost) return this.toast("NOT ENOUGH COINS!");
+          s.coins -= cost;
+          s.upgrades[u.id] = lvl + 1;
+          AudioEngine.playSFX("powerup");
+          SaveData.save();
+          this.renderUpgrades();
+          this.toast(`${u.name} UPGRADED TO LV.${lvl + 1}!`);
+        };
+      }
+      list.appendChild(row);
+    });
+  },
+
+  renderMissions() {
+    const list = document.getElementById("missions-list");
+    const s = SaveData.state;
+    list.innerHTML = "";
+
+    s.missions.forEach(m => {
+      const pct = Math.min(100, (m.progress / m.target) * 100);
+      const ready = !m.claimed && m.progress >= m.target;
+      const card = document.createElement("div");
+      card.className = "mission-card";
+      card.innerHTML = `
+        <div class="mission-top">
+          <span>${m.text}</span>
+          <span style="color:#7ef9ff;">+${m.reward} 💎</span>
+        </div>
+        <div class="mission-prog-track">
+          <div class="mission-prog-fill" style="width:${pct}%"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:11px; color:var(--text-muted);">${m.progress} / ${m.target}</span>
+          <button class="item-action ${m.claimed ? "equip" : ready ? "equipped" : "equip"}" style="width:auto; padding:6px 14px;" ${!ready ? "disabled" : ""}>
+            ${m.claimed ? "CLAIMED ✓" : ready ? "CLAIM GEM" : "IN PROGRESS"}
+          </button>
+        </div>
+      `;
+
+      if (ready) {
+        card.querySelector("button").onclick = () => {
+          m.claimed = true;
+          s.gems += m.reward;
+          AudioEngine.playSFX("powerup");
+          SaveData.save();
+          this.renderMissions();
+          this.toast(`+${m.reward} GEMS CLAIMED!`);
+        };
+      }
+      list.appendChild(card);
+    });
+  },
+
+  renderDaily() {
+    const grid = document.getElementById("daily-grid");
+    const s = SaveData.state;
+    const canClaim = SaveData.canClaimDaily();
+    grid.innerHTML = "";
+
+    CATALOG.dailyRewards.forEach(item => {
+      const isPast = item.day < s.dailyDay || (item.day === s.dailyDay && !canClaim);
+      const isToday = item.day === s.dailyDay && canClaim;
+      const box = document.createElement("div");
+      box.className = `day-box ${isPast ? "claimed" : ""} ${isToday ? "today" : ""}`;
+      box.innerHTML = `
+        <div style="font-weight:800; color:var(--text-muted); margin-bottom:4px;">DAY ${item.day}</div>
+        <div style="font-weight:900; color:#fff;">${item.label}</div>
+        <div style="font-size:10px; margin-top:4px; color:${isPast ? "var(--emerald)" : isToday ? "var(--gold)" : "transparent"};">
+          ${isPast ? "✓" : isToday ? "READY" : "-"}
+        </div>
+      `;
+      grid.appendChild(box);
+    });
+
+    const btn = document.getElementById("btn-claim-daily");
+    btn.disabled = !canClaim;
+    btn.textContent = canClaim ? "CLAIM TODAY'S REWARD" : "COME BACK TOMORROW!";
+  },
+
+  claimDaily() {
+    if (!SaveData.canClaimDaily()) return;
+    const s = SaveData.state;
+    const reward = CATALOG.dailyRewards[(s.dailyDay - 1) % 7];
+
+    if (reward.type === "coins") s.coins += reward.amount;
+    else s.gems += reward.amount;
+
+    s.lastDailyDate = new Date().toDateString();
+    s.dailyDay = s.dailyDay >= 7 ? 1 : s.dailyDay + 1;
+    AudioEngine.playSFX("powerup");
+    SaveData.save();
+    this.renderDaily();
+    this.toast(`DAILY BONUS: ${reward.label}!`);
+  },
+
+  toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+};
+
+// Boot Application
+window.addEventListener("load", () => {
+  SaveData.load();
+  AdManager.init();
+  UI.init();
+  Game.init();
+});
+</script>
+</body>
+</html>
