@@ -1,0 +1,2358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MemberDesk — Smart Membership, QR & WhatsApp Automation Suite</title>
+
+  <!-- Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0F172A',
+            emeraldBrand: {
+              DEFAULT: '#10B981',
+              dark: '#059669',
+              light: '#ECFDF5',
+            },
+            electric: '#FACC15',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    html, body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Smooth tab fade-in */
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-animate { animation: fadeSlide 0.22s ease-out; }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter { animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+
+    /* Touch targets */
+    button, a.btn-touch, select, input { min-height: 40px; }
+    .min-h-auto { min-height: auto; }
+
+    /* Print Styles — Only print the active designated print card */
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-area, #print-area * { visibility: visible !important; }
+      #print-area {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 16px !important;
+        background: #FFFFFF !important;
+        box-shadow: none !important;
+        z-index: 99999 !important;
+      }
+      .no-print { display: none !important; }
+    }
+
+    /* QR container crisp centering */
+    .qr-box canvas, .qr-box img {
+      margin: 0 auto !important;
+      display: block !important;
+      max-width: 100% !important;
+      height: auto !important;
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] text-[#0F172A] antialiased min-h-screen flex flex-col">
+
+  <!-- Hidden dynamic print target -->
+  <div id="print-area" class="hidden print:block"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-6 right-4 z-[90] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Generic Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6">
+      <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4" id="confirm-icon"></div>
+      <h3 class="text-lg font-bold text-slate-900" id="confirm-title">Are you sure?</h3>
+      <p class="text-sm text-slate-600 mt-1.5" id="confirm-message">This action cannot be undone.</p>
+      <div class="flex gap-2.5 mt-6">
+        <button id="confirm-cancel" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition">Cancel</button>
+        <button id="confirm-ok" class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Root -->
+  <div id="app-shell" class="flex min-h-screen w-full">
+
+    <!-- Desktop Sidebar (hidden on mobile & kiosk mode) -->
+    <aside id="desktop-sidebar" class="hidden md:flex md:flex-col w-64 bg-[#0F172A] text-slate-200 shrink-0 sticky top-0 h-screen border-r border-slate-800 z-30">
+      <div class="p-5 flex items-center gap-3 border-b border-slate-800/80">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 font-extrabold shadow-lg shadow-emerald-500/20">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div class="min-w-0">
+          <div class="font-extrabold text-white tracking-tight text-base leading-tight">MemberDesk</div>
+          <div id="sidebar-business-name" class="text-xs text-emerald-400 font-medium truncate">Peak Fitness</div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 p-3 space-y-1 overflow-y-auto"></nav>
+
+      <div class="p-4 border-t border-slate-800/80 space-y-2.5">
+        <button onclick="openAddMemberModal()" class="w-full flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm py-2.5 px-4 rounded-xl transition shadow-lg shadow-emerald-500/20">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <span id="sidebar-add-label">Add Member</span>
+        </button>
+        <div id="sidebar-framework-badge" class="bg-slate-800/70 rounded-xl p-2.5 text-center border border-slate-700/60">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Framework</div>
+          <div class="text-[11px] font-bold text-emerald-400 mt-0.5">FORM → DATA → AUTO → SELL</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 md:pb-8">
+
+      <!-- Mobile Top Bar -->
+      <header id="mobile-header" class="md:hidden sticky top-0 z-20 bg-[#0F172A] text-white px-4 py-3 flex items-center justify-between shadow-md">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-sm leading-tight truncate" id="mobile-business-name">Peak Fitness</div>
+            <div class="text-[10px] text-emerald-400 font-mono uppercase tracking-wider">MemberDesk Pro</div>
+          </div>
+        </div>
+        <button onclick="openAddMemberModal()" class="flex items-center gap-1 bg-emerald-500 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg min-h-[36px] shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg>
+          Add
+        </button>
+      </header>
+
+      <!-- Active View Container -->
+      <main id="main-content" class="flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav id="mobile-nav" class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0F172A]/95 backdrop-blur-md border-t border-slate-800 px-1 py-1.5 flex items-center justify-around shadow-2xl"></nav>
+  </div>
+
+  <!-- Full-Screen Kiosk View Container (when #register hash or Kiosk active) -->
+  <div id="kiosk-overlay" class="hidden min-h-screen bg-[#0F172A] text-white flex flex-col items-center justify-start p-4 sm:p-6"></div>
+
+  <!-- Add / Edit Member Modal -->
+  <div id="member-modal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full sm:max-w-lg max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="member-modal-title" class="text-lg font-extrabold text-slate-900">Add New Member</h3>
+          <p class="text-xs text-slate-500">Auto-calculates expiry date & logs payment</p>
+        </div>
+        <button onclick="closeModal('member-modal')" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center min-h-auto">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="member-form" class="p-5 space-y-4 overflow-y-auto flex-1">
+        <input type="hidden" id="m-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+            <input id="m-name" required type="text" placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Phone (10 digits) *</label>
+            <input id="m-phone" required type="tel" maxlength="10" pattern="[0-9]{10}" placeholder="e.g. 9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Plan *</label>
+            <select id="m-plan" required onchange="onMemberPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+            <select id="m-mode" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Join / Start Date</label>
+            <input id="m-join" type="date" required onchange="recalcMemberExpiry()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Expiry Date</label>
+            <input id="m-expiry" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Plan Fee</label>
+            <input id="m-fee" type="number" min="0" required oninput="recalcMemberBalance()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono bg-slate-50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid</label>
+            <input id="m-paid" type="number" min="0" required oninput="recalcMemberBalance()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pending Due</label>
+            <input id="m-pending" type="number" readonly class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono bg-slate-100 text-rose-600 font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes (Optional)</label>
+          <input id="m-notes" type="text" placeholder="Batch timing, locker no., room no., etc." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="closeModal('member-modal')" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 font-semibold text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="flex-1 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20">Save Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Renew Modal -->
+  <div id="renew-modal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full sm:max-w-md overflow-hidden">
+      <div class="px-5 py-4 bg-[#0F172A] text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Renew Membership</h3>
+          <p id="renew-member-subtitle" class="text-xs text-emerald-400 font-medium"></p>
+        </div>
+        <button onclick="closeModal('renew-modal')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center min-h-auto">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="renew-form" class="p-5 space-y-4">
+        <input type="hidden" id="r-member-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Renewal Plan</label>
+          <select id="r-plan" onchange="onRenewPlanChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Start Date</label>
+            <input id="r-start" type="date" required onchange="recalcRenewExpiry()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New Expiry</label>
+            <input id="r-expiry" type="date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono bg-emerald-50 font-bold text-emerald-800" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount Paid</label>
+            <input id="r-paid" type="number" min="0" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+            <select id="r-mode" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex gap-2.5 pt-1">
+          <button type="button" onclick="closeModal('renew-modal')" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 font-semibold text-sm text-slate-700">Cancel</button>
+          <button type="submit" class="flex-1 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Confirm Renewal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receipt-modal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+      <div id="receipt-card-content" class="p-5"></div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap gap-2">
+        <button onclick="printReceipt()" class="flex-1 flex items-center justify-center gap-1.5 bg-slate-900 text-white text-xs font-bold py-2.5 px-3 rounded-xl">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+          Print PDF
+        </button>
+        <button id="receipt-wa-btn" class="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 text-white text-xs font-bold py-2.5 px-3 rounded-xl">
+          WhatsApp
+        </button>
+        <button onclick="closeModal('receipt-modal')" class="w-full text-slate-600 text-xs font-semibold py-2 rounded-lg hover:bg-slate-200/70 min-h-[34px]">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, NICHE PRESETS & DEFAULT STATE
+    // =========================================================================
+    const STORAGE_KEY = 'memberdesk_pro_v1';
+
+    const NICHE_PRESETS = {
+      gym: {
+        label: 'Gym & Fitness',
+        entity: 'Member',
+        entityPlural: 'Members',
+        businessName: 'Peak Fitness',
+        tagline: 'Scan to Register • Instant Entry',
+        quoteTitle: 'GYM AUTOMATION SETUP',
+        address: 'Main Market Road, Sector 14',
+        upi: 'peakfitness@upi',
+        plans: [
+          { id: 'p1', name: 'Monthly', days: 30, price: 1200 },
+          { id: 'p2', name: 'Quarterly', days: 90, price: 3000 },
+          { id: 'p3', name: 'Half-Yearly', days: 180, price: 5500 },
+          { id: 'p4', name: 'Yearly', days: 365, price: 10000 }
+        ]
+      },
+      coaching: {
+        label: 'Coaching & Tuition',
+        entity: 'Student',
+        entityPlural: 'Students',
+        businessName: 'BrightPath Academy',
+        tagline: 'Scan for New Batch Admission',
+        quoteTitle: 'COACHING AUTOMATION SETUP',
+        address: 'Near City Library, Station Road',
+        upi: 'brightpath@upi',
+        plans: [
+          { id: 'p1', name: 'Monthly Batch', days: 30, price: 1500 },
+          { id: 'p2', name: 'Quarterly', days: 90, price: 4000 },
+          { id: 'p3', name: 'Exam Crash Course', days: 60, price: 2500 }
+        ]
+      },
+      pg: {
+        label: 'PG & Hostel',
+        entity: 'Resident',
+        entityPlural: 'Residents',
+        businessName: 'Metro Stay PG',
+        tagline: 'Scan for Digital Check-In',
+        quoteTitle: 'PG RENT AUTOMATION SETUP',
+        address: 'Plot 24, College Road',
+        upi: 'metrostaypg@upi',
+        plans: [
+          { id: 'p1', name: 'Single Bed', days: 30, price: 8500 },
+          { id: 'p2', name: 'Twin Sharing', days: 30, price: 6000 },
+          { id: 'p3', name: 'Triple Sharing', days: 30, price: 4500 }
+        ]
+      },
+      tiffin: {
+        label: 'Tiffin / Water Supply',
+        entity: 'Customer',
+        entityPlural: 'Customers',
+        businessName: 'DailyFresh Service',
+        tagline: 'Scan to Start Monthly Plan',
+        quoteTitle: 'SUBSCRIPTION AUTOMATION SETUP',
+        address: 'Shop 7, Green Park Colony',
+        upi: 'dailyfresh@upi',
+        plans: [
+          { id: 'p1', name: 'Monthly Basic', days: 30, price: 1800 },
+          { id: 'p2', name: 'Monthly Full', days: 30, price: 3200 },
+          { id: 'p3', name: 'Jar / Pack Plan', days: 30, price: 900 }
+        ]
+      },
+      custom: {
+        label: 'Salon / Library / Custom',
+        entity: 'Member',
+        entityPlural: 'Members',
+        businessName: 'Prime Studio',
+        tagline: 'Scan to Join & Save',
+        quoteTitle: 'BUSINESS AUTOMATION SETUP',
+        address: 'Central Plaza, 2nd Floor',
+        upi: 'primestudio@upi',
+        plans: [
+          { id: 'p1', name: 'Monthly Pass', days: 30, price: 1000 },
+          { id: 'p2', name: 'Quarterly Pass', days: 90, price: 2700 },
+          { id: 'p3', name: 'VIP Annual', days: 365, price: 9500 }
+        ]
+      }
+    };
+
+    const TEMPLATE_PRESETS = {
+      hinglish: {
+        welcome: 'Namaste {name}! 🙏 *{business}* mein aapka swagat hai.\nPlan: {plan}\nValid till: {expiry}\nAmount Paid: {amount}\nKoi bhi help chahiye to is number par message karein!',
+        reminder: 'Hi {name} 👋 Aapka *{business}* ka *{plan}* plan {days} din mein ({expiry}) expire hone wala hai.\nRenew amount: {amount}\nUPI ID: {upi}\nPayment karke screenshot bhej dein taaki membership seamless chalti rahe!',
+        overdue: 'Hi {name}, aapka *{business}* ka *{plan}* plan {expiry} ko expire ho chuka hai.\nPending renewal: {amount}\nUPI: {upi}\nJaldi renew karke apna access active rakhein. Dhanyawaad!',
+        receipt: '✅ *Payment Receipt — {business}*\nName: {name}\nPlan: {plan}\nPaid: {amount}\nValid till: {expiry}\nPending Due: {pending}\nThank you for your payment!'
+      },
+      english: {
+        welcome: 'Hello {name}! Welcome to *{business}*.\nPlan: {plan}\nValid until: {expiry}\nAmount Paid: {amount}\nThank you for joining us!',
+        reminder: 'Hi {name}, your *{plan}* plan at *{business}* expires in {days} days (on {expiry}).\nRenewal Fee: {amount}\nUPI ID: {upi}\nPlease renew on time to continue without interruption.',
+        overdue: 'Hi {name}, your *{plan}* plan at *{business}* expired on {expiry}.\nDue Amount: {amount}\nPay via UPI: {upi}\nReply once paid so we can update your membership.',
+        receipt: '✅ *Payment Receipt — {business}*\nMember: {name}\nPlan: {plan}\nPaid: {amount}\nValid till: {expiry}\nBalance Due: {pending}\nThank you!'
+      },
+      hindi: {
+        welcome: 'नमस्ते {name}! *{business}* में आपका स्वागत है।\nप्लान: {plan}\nवैधता: {expiry} तक\nभुगतान: {amount}\nधन्यवाद!',
+        reminder: 'नमस्ते {name}, आपका *{business}* का *{plan}* प्लान {days} दिनों में ({expiry}) समाप्त होने वाला है।\nरिन्यूअल राशि: {amount}\nUPI: {upi}\nकृपया समय पर रिन्यू करें।',
+        overdue: 'नमस्ते {name}, आपका *{business}* का *{plan}* प्लान {expiry} को समाप्त हो चुका है।\nबकाया राशि: {amount}\nUPI: {upi}\nकृपया जल्द भुगतान करें। धन्यवाद!',
+        receipt: '✅ *पेमेंट रसीद — {business}*\nनाम: {name}\nप्लान: {plan}\nभुगतान: {amount}\nवैधता: {expiry}\nबकाया: {pending}'
+      }
+    };
+
+    const DEMO_PEOPLE = [
+      'Aarav Mehta', 'Priya Nair', 'Rohan Verma', 'Sneha Iyer',
+      'Vikram Singh', 'Ananya Das', 'Karan Kapoor', 'Pooja Joshi',
+      'Arjun Patel', 'Neha Kulkarni', 'Siddharth Roy', 'Kavita Sharma'
+    ];
+
+    // =========================================================================
+    // 2. DATE HELPERS (Local timezone safe — avoids UTC off-by-one bugs)
+    // =========================================================================
+    function formatYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseYMD(ymd) {
+      if (!ymd) return new Date();
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
+    }
+
+    function todayYMD() { return formatYMD(new Date()); }
+
+    function addDays(ymd, days) {
+      const dt = parseYMD(ymd);
+      dt.setDate(dt.getDate() + Number(days));
+      return formatYMD(dt);
+    }
+
+    function diffDaysFromToday(expiryYMD) {
+      const today = parseYMD(todayYMD());
+      const exp = parseYMD(expiryYMD);
+      return Math.round((exp - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function prettyDate(ymd) {
+      if (!ymd) return '-';
+      const dt = parseYMD(ymd);
+      return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatCurrency(val) {
+      const sym = (state?.settings?.currency) || '₹';
+      return `${sym}${Number(val || 0).toLocaleString('en-IN')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT & LOCALSTORAGE
+    // =========================================================================
+    let state = null;
+    let activeTab = 'dashboard';
+    let qrSubView = 'standee'; // 'standee' | 'kiosk'
+    let memberFilter = 'all';
+    let memberSearch = '';
+    let memberSort = 'expiry';
+    let hideRemindedToday = false;
+    let activeTemplateType = 'reminder';
+    let revChart = null;
+    let statusChart = null;
+
+    function buildDemoData(nicheKey = 'gym') {
+      const preset = NICHE_PRESETS[nicheKey] || NICHE_PRESETS.gym;
+      const today = todayYMD();
+      const offsets = [25, 18, 42, 60, 4, 2, 5, 1, -2, -7, -14, 14]; // Mix of active, expiring soon, expired
+      const members = [];
+      const payments = [];
+
+      DEMO_PEOPLE.forEach((name, idx) => {
+        const plan = preset.plans[idx % preset.plans.length];
+        const daysOffset = offsets[idx];
+        const expiry = addDays(today, daysOffset);
+        const joinDate = addDays(expiry, -plan.days);
+        const pending = idx === 4 ? Math.round(plan.price * 0.4) : (idx === 8 ? 300 : 0);
+        const paid = Math.max(0, plan.price - pending);
+        const idNum = String(101 + idx);
+        const memberId = `MD-${idNum}`;
+        const phone = `98000000${String(idx + 1).padStart(2, '0')}`;
+        const mode = idx % 3 === 0 ? 'Cash' : 'UPI';
+
+        members.push({
+          id: memberId,
+          name,
+          phone,
+          planId: plan.id,
+          planName: plan.name,
+          fee: plan.price,
+          paid,
+          pending,
+          joinDate,
+          expiryDate: expiry,
+          mode,
+          notes: idx === 0 ? 'Morning slot • Demo' : 'Demo record',
+          lastReminded: idx === 5 ? today : null,
+          isDemo: true
+        });
+
+        // Spread historical payments over past 3 months for nice chart
+        const monthsAgo = idx < 5 ? 0 : (idx < 9 ? 1 : 2);
+        const pDateObj = parseYMD(today);
+        pDateObj.setMonth(pDateObj.getMonth() - monthsAgo);
+        const pDate = formatYMD(pDateObj);
+
+        payments.push({
+          id: `RCPT-${1001 + idx}`,
+          memberId,
+          memberName: name,
+          phone,
+          planName: plan.name,
+          amount: paid,
+          pending,
+          mode,
+          date: pDate,
+          expiryDate: expiry,
+          type: idx % 2 === 0 ? 'Registration' : 'Renewal'
+        });
+      });
+
+      return { members, payments };
+    }
+
+    function createDefaultState(nicheKey = 'gym') {
+      const preset = NICHE_PRESETS[nicheKey];
+      const { members, payments } = buildDemoData(nicheKey);
+      return {
+        settings: {
+          niche: nicheKey,
+          businessName: preset.businessName,
+          ownerName: 'Vikram Deshmukh',
+          phone: '9800000000',
+          address: preset.address,
+          upi: preset.upi,
+          tagline: preset.tagline,
+          currency: '₹',
+          expiringWindow: 7,
+          clientHandoff: false,
+          customQrUrl: '',
+          useCustomQr: false
+        },
+        plans: JSON.parse(JSON.stringify(preset.plans)),
+        members,
+        payments,
+        templates: JSON.parse(JSON.stringify(TEMPLATE_PRESETS.hinglish)),
+        proposal: {
+          clientName: preset.businessName,
+          nicheLabel: preset.label,
+          title: preset.quoteTitle,
+          price: 8999,
+          monthlySupport: 0,
+          validityDays: 7,
+          freelancerName: 'Your Name / Agency',
+          freelancerPhone: '9876543210',
+          deliverables: {
+            qr: true,
+            tracking: true,
+            reminders: true,
+            upi: true,
+            dashboard: true,
+            training: true,
+            import: false
+          }
+        },
+        checklist: [false, false, false, false, false]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.settings && Array.isArray(parsed.members)) {
+            state = parsed;
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load state from localStorage:', err);
+      }
+      state = createDefaultState('gym');
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        showToast('Storage warning: Could not save locally.', 'error');
+      }
+    }
+
+    function getEntityLabel(plural = false) {
+      const preset = NICHE_PRESETS[state.settings.niche] || NICHE_PRESETS.gym;
+      return plural ? preset.entityPlural : preset.entity;
+    }
+
+    function getMemberStatus(m) {
+      const diff = diffDaysFromToday(m.expiryDate);
+      const win = Number(state.settings.expiringWindow) || 7;
+      if (diff < 0) return { code: 'expired', label: `Expired ${Math.abs(diff)}d ago`, diff, color: 'rose' };
+      if (diff === 0) return { code: 'expiring', label: 'Expires Today', diff, color: 'amber' };
+      if (diff <= win) return { code: 'expiring', label: `${diff}d left`, diff, color: 'amber' };
+      return { code: 'active', label: `Active • ${diff}d`, diff, color: 'emerald' };
+    }
+
+    // =========================================================================
+    // 4. UI UTILITIES: TOAST, CONFIRM, QR RENDER, WHATSAPP & UPI BUILDERS
+    // =========================================================================
+    function showToast(msg, type = 'success') {
+      const wrap = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white border-rose-500'
+        : type === 'info'
+          ? 'bg-slate-900 text-white border-slate-700'
+          : 'bg-emerald-600 text-white border-emerald-500';
+      el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-sm font-semibold ${colors}`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-white shrink-0"></span><span class="flex-1">${escapeHtml(msg)}</span>`;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    let confirmCallback = null;
+    function openConfirm(title, message, okText, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-ok').textContent = okText || 'Confirm';
+      document.getElementById('confirm-icon').innerHTML = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    document.getElementById('confirm-cancel').addEventListener('click', () => {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+      confirmCallback = null;
+    });
+    document.getElementById('confirm-ok').addEventListener('click', () => {
+      const fn = confirmCallback;
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+      confirmCallback = null;
+      if (fn) fn();
+    });
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function renderQR(containerEl, text, size = 160) {
+      if (!containerEl) return;
+      containerEl.innerHTML = '';
+      try {
+        if (typeof QRCode === 'undefined') throw new Error('QR library missing');
+        new QRCode(containerEl, {
+          text: String(text),
+          width: size,
+          height: size,
+          colorDark: '#0F172A',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (e) {
+        containerEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-600 bg-slate-100 rounded-xl border border-slate-200 font-mono break-all">${escapeHtml(text)}</div>`;
+      }
+    }
+
+    function buildMessage(type, member) {
+      const tpl = state.templates[type] || TEMPLATE_PRESETS.hinglish[type] || '';
+      const st = getMemberStatus(member);
+      const map = {
+        '{name}': member.name || '',
+        '{business}': state.settings.businessName || '',
+        '{plan}': member.planName || '',
+        '{expiry}': prettyDate(member.expiryDate),
+        '{amount}': formatCurrency(member.fee),
+        '{pending}': formatCurrency(member.pending),
+        '{upi}': state.settings.upi || '',
+        '{days}': String(Math.max(0, st.diff))
+      };
+      return tpl.replace(/\{name\}|\{business\}|\{plan\}|\{expiry\}|\{amount\}|\{pending\}|\{upi\}|\{days\}/g, k => map[k] ?? k);
+    }
+
+    function openWhatsApp(member, forceType = null) {
+      const st = getMemberStatus(member);
+      const type = forceType || (st.code === 'expired' ? 'overdue' : (st.code === 'expiring' ? 'reminder' : 'welcome'));
+      const text = buildMessage(type, member);
+      const cleanPhone = String(member.phone || '').replace(/\D/g, '').slice(-10);
+      const url = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(text)}`;
+      member.lastReminded = todayYMD();
+      saveState();
+      window.open(url, '_blank', 'noopener,noreferrer');
+      showToast(`WhatsApp opened for ${member.name}`, 'success');
+      if (['dashboard', 'members', 'automate'].includes(activeTab)) renderActiveView();
+    }
+
+    function buildUpiUrl(amount, note = '') {
+      const pa = (state.settings.upi || 'business@upi').trim();
+      const pn = (state.settings.businessName || 'MemberDesk').trim();
+      const am = Number(amount || 0).toFixed(2);
+      const tn = (note || `${pn} Payment`).trim();
+      return `upi://pay?pa=${encodeURIComponent(pa)}&pn=${encodeURIComponent(pn)}&am=${encodeURIComponent(am)}&cu=INR&tn=${encodeURIComponent(tn)}`;
+    }
+
+    function copyText(text, successMsg = 'Copied!') {
+      const done = () => showToast(successMsg, 'success');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+          fallbackCopy(text, done);
+        }
+      } catch {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      ta.remove();
+      cb();
+    }
+
+    function downloadFile(filename, content, mime = 'text/plain;charset=utf-8;') {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION SHELL
+    // =========================================================================
+    function getNavItems() {
+      const items = [
+        { id: 'dashboard', label: 'Dashboard', short: 'Home', icon: '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>' },
+        { id: 'members', label: getEntityLabel(true), short: 'Data', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
+        { id: 'qr', label: 'QR Standee', short: 'QR', icon: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>' },
+        { id: 'automate', label: 'Automate', short: 'Auto', icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' }
+      ];
+      if (!state.settings.clientHandoff) {
+        items.push({ id: 'sell', label: 'Sell / Kit', short: 'Sell', badge: '₹', icon: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' });
+      }
+      items.push({ id: 'settings', label: 'Settings', short: 'Setup', icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' });
+      return items;
+    }
+
+    function renderNavigation() {
+      const items = getNavItems();
+      if (state.settings.clientHandoff && activeTab === 'sell') activeTab = 'dashboard';
+
+      document.getElementById('sidebar-business-name').textContent = state.settings.businessName;
+      document.getElementById('mobile-business-name').textContent = state.settings.businessName;
+      document.getElementById('sidebar-add-label').textContent = `Add ${getEntityLabel()}`;
+      document.getElementById('sidebar-framework-badge').classList.toggle('hidden', !!state.settings.clientHandoff);
+
+      document.getElementById('sidebar-nav').innerHTML = items.map(it => {
+        const active = activeTab === it.id;
+        return `
+          <button onclick="switchTab('${it.id}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${active ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/80 border border-transparent'}">
+            <span class="flex items-center gap-3">
+              <svg class="w-4.5 h-4.5 shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>
+              <span>${it.label}</span>
+            </span>
+            ${it.badge ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FACC15] text-slate-950">${it.badge}</span>` : ''}
+          </button>`;
+      }).join('');
+
+      document.getElementById('mobile-nav').innerHTML = items.map(it => {
+        const active = activeTab === it.id;
+        return `
+          <button onclick="switchTab('${it.id}')" class="flex flex-col items-center justify-center px-2 py-1.5 rounded-xl min-w-[48px] transition ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400'}">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>
+            <span class="text-[10px] font-bold mt-0.5">${it.short}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function switchTab(tabId) {
+      activeTab = tabId;
+      renderNavigation();
+      renderActiveView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderActiveView() {
+      const main = document.getElementById('main-content');
+      if (revChart) { revChart.destroy(); revChart = null; }
+      if (statusChart) { statusChart.destroy(); statusChart = null; }
+
+      if (activeTab === 'dashboard') renderDashboard(main);
+      else if (activeTab === 'members') renderMembers(main);
+      else if (activeTab === 'qr') renderQRSection(main);
+      else if (activeTab === 'automate') renderAutomate(main);
+      else if (activeTab === 'sell') renderSellKit(main);
+      else if (activeTab === 'settings') renderSettings(main);
+    }
+
+    // =========================================================================
+    // 6. VIEW 1: DASHBOARD
+    // =========================================================================
+    function renderDashboard(container) {
+      const entity = getEntityLabel();
+      const entities = getEntityLabel(true);
+      const today = todayYMD();
+      const currentMonth = today.slice(0, 7);
+
+      let activeCount = 0, expiringCount = 0, expiredCount = 0, pendingTotal = 0;
+      const priority = [];
+
+      state.members.forEach(m => {
+        const st = getMemberStatus(m);
+        if (st.code === 'active') activeCount++;
+        else if (st.code === 'expiring') { expiringCount++; priority.push({ m, st }); }
+        else { expiredCount++; priority.push({ m, st }); }
+        pendingTotal += Number(m.pending || 0);
+      });
+      priority.sort((a, b) => a.st.diff - b.st.diff);
+
+      const monthlyRevenue = state.payments
+        .filter(p => (p.date || '').startsWith(currentMonth))
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+      const preset = NICHE_PRESETS[state.settings.niche] || NICHE_PRESETS.gym;
+      const recentPayments = [...state.payments].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+
+      container.innerHTML = `
+        <div class="view-animate space-y-5">
+          <!-- Hero Banner -->
+          <div class="bg-[#0F172A] text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">${escapeHtml(preset.label)}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-800 text-slate-300">${prettyDate(today)}</span>
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${escapeHtml(state.settings.businessName)}</h1>
+              <p class="text-xs sm:text-sm text-slate-400 mt-1">Track ${entities.toLowerCase()}, send WhatsApp renewal reminders & collect UPI payments directly.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button onclick="openKioskMode()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-bold flex items-center gap-2 transition">
+                <svg class="w-4 h-4 text-[#FACC15]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
+                Kiosk Form
+              </button>
+              <button onclick="openAddMemberModal()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-emerald-500/25 transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12h14"/></svg>
+                Add ${entity}
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Active ${entities}</div>
+              <div class="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900 mt-1">${activeCount}</div>
+              <div class="text-[11px] font-semibold text-emerald-600 mt-1">Total roster: ${state.members.length}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">This Month Revenue</div>
+              <div class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-600 mt-1">${formatCurrency(monthlyRevenue)}</div>
+              <div class="text-[11px] font-semibold text-slate-500 mt-1">Pending dues: <span class="text-rose-600 font-mono">${formatCurrency(pendingTotal)}</span></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-sm bg-gradient-to-br from-white to-amber-50/40">
+              <div class="text-xs font-semibold text-amber-800">Expiring (≤${state.settings.expiringWindow}d)</div>
+              <div class="text-2xl sm:text-3xl font-extrabold font-mono text-amber-600 mt-1">${expiringCount}</div>
+              <button onclick="memberFilter='expiring';switchTab('members')" class="text-[11px] font-bold text-amber-700 hover:underline mt-1 min-h-auto">View queue →</button>
+            </div>
+            <div class="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-sm bg-gradient-to-br from-white to-rose-50/40">
+              <div class="text-xs font-semibold text-rose-800">Expired / Overdue</div>
+              <div class="text-2xl sm:text-3xl font-extrabold font-mono text-rose-600 mt-1">${expiredCount}</div>
+              <button onclick="memberFilter='expired';switchTab('members')" class="text-[11px] font-bold text-rose-700 hover:underline mt-1 min-h-auto">Follow up →</button>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="font-bold text-slate-900 text-sm sm:text-base">Monthly Revenue Collection</h2>
+                <span class="text-[11px] font-mono font-semibold text-slate-400">LAST 4 MONTHS</span>
+              </div>
+              <div class="relative h-52 sm:h-60 w-full"><canvas id="revenueChart"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
+              <h2 class="font-bold text-slate-900 text-sm sm:text-base mb-3">${entity} Status Breakdown</h2>
+              <div class="relative h-52 sm:h-56 w-full flex items-center justify-center"><canvas id="statusChart"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Priority Renewals & Recent Payments -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3.5">
+                <div>
+                  <h2 class="font-bold text-slate-900 text-sm sm:text-base">Priority Renewals (Action Needed Today)</h2>
+                  <p class="text-xs text-slate-500">One-tap WhatsApp reminder or instant renewal</p>
+                </div>
+                <button onclick="switchTab('automate')" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg min-h-auto">Full Queue</button>
+              </div>
+              ${priority.length === 0 ? `
+                <div class="text-center py-8 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  🎉 All ${entities.toLowerCase()} are active and up to date!
+                </div>
+              ` : `
+                <div class="divide-y divide-slate-100">
+                  ${priority.slice(0, 6).map(({ m, st }) => {
+                    const badgeCls = st.color === 'rose'
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200';
+                    const remindedToday = m.lastReminded === today;
+                    return `
+                      <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}">${st.label}</span>
+                            ${remindedToday ? '<span class="text-[10px] font-semibold text-emerald-600">• Reminded today</span>' : ''}
+                          </div>
+                          <div class="text-xs text-slate-500 font-mono mt-0.5">${escapeHtml(m.phone)} • ${escapeHtml(m.planName)} • ${formatCurrency(m.fee)}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <button onclick="openWhatsAppById('${m.id}')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            WhatsApp
+                          </button>
+                          <button onclick="openRenewModal('${m.id}')" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                            Renew
+                          </button>
+                        </div>
+                      </div>`;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+              <h2 class="font-bold text-slate-900 text-sm sm:text-base mb-3">Recent Payments</h2>
+              ${recentPayments.length === 0 ? `
+                <div class="text-xs text-slate-400 py-6 text-center">No payments logged yet.</div>
+              ` : `
+                <div class="space-y-3">
+                  ${recentPayments.map(p => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div class="min-w-0">
+                        <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(p.memberName)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(p.type || 'Payment')} • ${escapeHtml(p.mode)} • ${prettyDate(p.date)}</div>
+                      </div>
+                      <div class="font-mono font-extrabold text-sm text-emerald-600 shrink-0">${formatCurrency(p.amount)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Build Chart.js graphs safely
+      try {
+        if (typeof Chart !== 'undefined') {
+          const monthLabels = [];
+          const monthKeys = [];
+          for (let i = 3; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(1);
+            d.setMonth(d.getMonth() - i);
+            monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+            monthLabels.push(d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }));
+          }
+          const monthData = monthKeys.map(k =>
+            state.payments.filter(p => (p.date || '').startsWith(k)).reduce((s, p) => s + Number(p.amount || 0), 0)
+          );
+
+          revChart = new Chart(document.getElementById('revenueChart'), {
+            type: 'bar',
+            data: {
+              labels: monthLabels,
+              datasets: [{
+                label: 'Collected',
+                data: monthData,
+                backgroundColor: '#10B981',
+                hoverBackgroundColor: '#059669',
+                borderRadius: 10,
+                maxBarThickness: 56
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { font: { family: 'JetBrains Mono', size: 11 } } },
+                x: { grid: { display: false }, ticks: { font: { family: 'Plus Jakarta Sans', size: 12, weight: '600' } } }
+              }
+            }
+          });
+
+          statusChart = new Chart(document.getElementById('statusChart'), {
+            type: 'doughnut',
+            data: {
+              labels: ['Active', 'Expiring Soon', 'Expired'],
+              datasets: [{
+                data: [activeCount, expiringCount, expiredCount],
+                backgroundColor: ['#10B981', '#F59E0B', '#EF4444'],
+                borderWidth: 0,
+                hoverOffset: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '66%',
+              plugins: {
+                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { family: 'Plus Jakarta Sans', size: 12, weight: '600' } } }
+              }
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('Chart rendering skipped:', e);
+      }
+    }
+
+    // =========================================================================
+    // 7. VIEW 2: MEMBERS (DATA & CRM)
+    // =========================================================================
+    function getFilteredMembers() {
+      const q = memberSearch.trim().toLowerCase();
+      let list = state.members.filter(m => {
+        if (q && !(
+          (m.name || '').toLowerCase().includes(q) ||
+          (m.phone || '').includes(q) ||
+          (m.id || '').toLowerCase().includes(q)
+        )) return false;
+        const st = getMemberStatus(m);
+        if (memberFilter === 'active') return st.code === 'active';
+        if (memberFilter === 'expiring') return st.code === 'expiring';
+        if (memberFilter === 'expired') return st.code === 'expired';
+        if (memberFilter === 'pending') return Number(m.pending || 0) > 0;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (memberSort === 'expiry') return (a.expiryDate || '').localeCompare(b.expiryDate || '');
+        if (memberSort === 'recent') return (b.joinDate || '').localeCompare(a.joinDate || '');
+        if (memberSort === 'name') return (a.name || '').localeCompare(b.name || '');
+        if (memberSort === 'pending') return Number(b.pending || 0) - Number(a.pending || 0);
+        return 0;
+      });
+      return list;
+    }
+
+    function renderMembers(container) {
+      const entity = getEntityLabel();
+      const entities = getEntityLabel(true);
+      const list = getFilteredMembers();
+      const today = todayYMD();
+
+      const chips = [
+        { id: 'all', label: `All (${state.members.length})` },
+        { id: 'active', label: 'Active' },
+        { id: 'expiring', label: 'Expiring Soon' },
+        { id: 'expired', label: 'Expired' },
+        { id: 'pending', label: 'Pending Due' }
+      ];
+
+      container.innerHTML = `
+        <div class="view-animate space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">${entities} Directory</h1>
+              <p class="text-xs text-slate-500">Live CRM, renewals, digital receipts & WhatsApp follow-ups</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportMembersCSV()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">Export CSV</button>
+              <button onclick="switchTab('settings')" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">Plans</button>
+              <button onclick="openAddMemberModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Add ${entity}</button>
+            </div>
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <div class="relative flex-1">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="member-search-input" type="text" value="${escapeHtml(memberSearch)}" placeholder="Search by name, phone or ID..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <select id="member-sort-select" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white font-medium text-slate-700">
+                <option value="expiry" ${memberSort==='expiry'?'selected':''}>Sort: Expiry Soonest</option>
+                <option value="recent" ${memberSort==='recent'?'selected':''}>Sort: Recently Joined</option>
+                <option value="name" ${memberSort==='name'?'selected':''}>Sort: Name A–Z</option>
+                <option value="pending" ${memberSort==='pending'?'selected':''}>Sort: Pending High–Low</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              ${chips.map(c => `
+                <button onclick="memberFilter='${c.id}';renderMembers(document.getElementById('main-content'))" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition min-h-[34px] ${memberFilter === c.id ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${c.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Desktop Table -->
+          <div class="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                  <tr>
+                    <th class="px-4 py-3">${entity}</th>
+                    <th class="px-4 py-3">Plan & Fee</th>
+                    <th class="px-4 py-3">Join → Expiry</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3">Balance</th>
+                    <th class="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                  ${list.length === 0 ? `<tr><td colspan="6" class="text-center py-10 text-slate-400">No matching ${entities.toLowerCase()} found.</td></tr>` : list.map(m => {
+                    const st = getMemberStatus(m);
+                    const badge = st.color === 'emerald'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : st.color === 'amber'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200';
+                    return `
+                      <tr class="hover:bg-slate-50/70 transition">
+                        <td class="px-4 py-3">
+                          <div class="flex items-center gap-2">
+                            <span class="font-mono text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${escapeHtml(m.id)}</span>
+                            <span class="font-bold text-slate-900">${escapeHtml(m.name)}</span>
+                            ${m.lastReminded === today ? '<span title="Reminded today" class="w-2 h-2 rounded-full bg-emerald-500"></span>' : ''}
+                          </div>
+                          <div class="text-xs font-mono text-slate-500 mt-0.5">${escapeHtml(m.phone)}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                          <div class="font-semibold text-slate-800">${escapeHtml(m.planName)}</div>
+                          <div class="text-xs font-mono text-slate-500">${formatCurrency(m.fee)} • ${escapeHtml(m.mode)}</div>
+                        </td>
+                        <td class="px-4 py-3 text-xs font-mono text-slate-600">
+                          <div>${prettyDate(m.joinDate)}</div>
+                          <div class="font-bold text-slate-900">→ ${prettyDate(m.expiryDate)}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                          <span class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full border ${badge}">${st.label}</span>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-xs">
+                          <div class="text-emerald-700 font-bold">Paid: ${formatCurrency(m.paid)}</div>
+                          ${Number(m.pending) > 0 ? `<div class="text-rose-600 font-bold">Due: ${formatCurrency(m.pending)}</div>` : '<div class="text-slate-400">Settled</div>'}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                          <div class="flex items-center justify-end gap-1.5">
+                            <button onclick="openWhatsAppById('${m.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold min-h-[34px]">WA</button>
+                            <button onclick="openRenewModal('${m.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold min-h-[34px]">Renew</button>
+                            <button onclick="openReceiptModal('${m.id}')" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold min-h-[34px]" title="Receipt">Receipt</button>
+                            <button onclick="openEditMemberModal('${m.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 min-h-[34px]" title="Edit">
+                              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                            </button>
+                            <button onclick="deleteMember('${m.id}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 min-h-[34px]" title="Delete">
+                              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Mobile Stacked Cards -->
+          <div class="lg:hidden space-y-3">
+            ${list.length === 0 ? `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">No matching ${entities.toLowerCase()} found.</div>` : list.map(m => {
+              const st = getMemberStatus(m);
+              const badge = st.color === 'emerald'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : st.color === 'amber'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200';
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-mono text-[10px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${escapeHtml(m.id)}</span>
+                        <span class="font-extrabold text-sm text-slate-900">${escapeHtml(m.name)}</span>
+                        ${m.lastReminded === today ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>' : ''}
+                      </div>
+                      <div class="text-xs font-mono text-slate-500 mt-0.5">${escapeHtml(m.phone)} • ${escapeHtml(m.planName)}</div>
+                    </div>
+                    <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge}">${st.label}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 font-mono">
+                    <span class="text-slate-600">Exp: <strong class="text-slate-900">${prettyDate(m.expiryDate)}</strong></span>
+                    <span class="${Number(m.pending)>0 ? 'text-rose-600 font-bold' : 'text-emerald-700 font-bold'}">${Number(m.pending)>0 ? `Due: ${formatCurrency(m.pending)}` : `Paid: ${formatCurrency(m.paid)}`}</span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="openWhatsAppById('${m.id}')" class="bg-emerald-600 text-white text-xs font-bold py-2 rounded-xl">WA</button>
+                    <button onclick="openRenewModal('${m.id}')" class="bg-slate-900 text-white text-xs font-bold py-2 rounded-xl">Renew</button>
+                    <button onclick="openReceiptModal('${m.id}')" class="bg-slate-100 text-slate-800 text-xs font-bold py-2 rounded-xl">Receipt</button>
+                    <button onclick="openEditMemberModal('${m.id}')" class="bg-slate-100 text-slate-800 text-xs font-bold py-2 rounded-xl">Edit</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('member-search-input').addEventListener('input', e => {
+        memberSearch = e.target.value;
+        renderMembers(container);
+        const inp = document.getElementById('member-search-input');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      });
+      document.getElementById('member-sort-select').addEventListener('change', e => {
+        memberSort = e.target.value;
+        renderMembers(container);
+      });
+    }
+
+    // Add / Edit / Delete / Renew / Receipt Logic
+    function populatePlanSelect(selectEl, selectedId) {
+      selectEl.innerHTML = state.plans.map(p =>
+        `<option value="${p.id}" data-days="${p.days}" data-price="${p.price}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.name)} — ${formatCurrency(p.price)} (${p.days}d)</option>`
+      ).join('');
+    }
+
+    function openAddMemberModal() {
+      document.getElementById('member-modal-title').textContent = `Add New ${getEntityLabel()}`;
+      document.getElementById('m-edit-id').value = '';
+      document.getElementById('m-name').value = '';
+      document.getElementById('m-phone').value = '';
+      document.getElementById('m-notes').value = '';
+      document.getElementById('m-mode').value = 'UPI';
+      const sel = document.getElementById('m-plan');
+      populatePlanSelect(sel, state.plans[0]?.id);
+      document.getElementById('m-join').value = todayYMD();
+      onMemberPlanChange();
+      openModal('member-modal');
+    }
+
+    function openEditMemberModal(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('member-modal-title').textContent = `Edit ${getEntityLabel()} (${m.id})`;
+      document.getElementById('m-edit-id').value = m.id;
+      document.getElementById('m-name').value = m.name;
+      document.getElementById('m-phone').value = m.phone;
+      document.getElementById('m-mode').value = m.mode || 'UPI';
+      const sel = document.getElementById('m-plan');
+      populatePlanSelect(sel, m.planId);
+      document.getElementById('m-join').value = m.joinDate;
+      document.getElementById('m-expiry').value = m.expiryDate;
+      document.getElementById('m-fee').value = m.fee;
+      document.getElementById('m-paid').value = m.paid;
+      document.getElementById('m-pending').value = m.pending;
+      document.getElementById('m-notes').value = m.notes || '';
+      openModal('member-modal');
+    }
+
+    function onMemberPlanChange() {
+      const sel = document.getElementById('m-plan');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt) return;
+      const price = Number(opt.dataset.price || 0);
+      document.getElementById('m-fee').value = price;
+      document.getElementById('m-paid').value = price;
+      recalcMemberBalance();
+      recalcMemberExpiry();
+    }
+
+    function recalcMemberExpiry() {
+      const sel = document.getElementById('m-plan');
+      const opt = sel.options[sel.selectedIndex];
+      const days = Number(opt?.dataset.days || 30);
+      const join = document.getElementById('m-join').value || todayYMD();
+      document.getElementById('m-expiry').value = addDays(join, days);
+    }
+
+    function recalcMemberBalance() {
+      const fee = Number(document.getElementById('m-fee').value || 0);
+      const paid = Number(document.getElementById('m-paid').value || 0);
+      document.getElementById('m-pending').value = Math.max(0, fee - paid);
+    }
+
+    document.getElementById('member-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = document.getElementById('m-edit-id').value;
+      const name = document.getElementById('m-name').value.trim();
+      const phone = document.getElementById('m-phone').value.replace(/\D/g, '');
+      if (phone.length !== 10) { showToast('Enter a valid 10-digit phone number', 'error'); return; }
+      const sel = document.getElementById('m-plan');
+      const plan = state.plans.find(p => p.id === sel.value) || state.plans[0];
+      const joinDate = document.getElementById('m-join').value;
+      const expiryDate = document.getElementById('m-expiry').value;
+      const fee = Number(document.getElementById('m-fee').value || 0);
+      const paid = Number(document.getElementById('m-paid').value || 0);
+      const pending = Math.max(0, fee - paid);
+      const mode = document.getElementById('m-mode').value;
+      const notes = document.getElementById('m-notes').value.trim();
+
+      if (editId) {
+        const idx = state.members.findIndex(x => x.id === editId);
+        if (idx >= 0) {
+          state.members[idx] = { ...state.members[idx], name, phone, planId: plan.id, planName: plan.name, joinDate, expiryDate, fee, paid, pending, mode, notes };
+          showToast(`${name} updated!`);
+        }
+      } else {
+        const nextNum = state.members.reduce((max, x) => Math.max(max, parseInt(String(x.id).replace(/\D/g, ''), 10) || 100), 100) + 1;
+        const newId = `MD-${nextNum}`;
+        state.members.unshift({ id: newId, name, phone, planId: plan.id, planName: plan.name, joinDate, expiryDate, fee, paid, pending, mode, notes, lastReminded: null });
+        state.payments.unshift({ id: `RCPT-${Date.now().toString().slice(-5)}`, memberId: newId, memberName: name, phone, planName: plan.name, amount: paid, pending, mode, date: todayYMD(), expiryDate, type: 'Registration' });
+        showToast(`${name} added successfully!`);
+      }
+      saveState();
+      closeModal('member-modal');
+      renderActiveView();
+    });
+
+    function deleteMember(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      openConfirm(`Delete ${m.name}?`, `This removes ${m.name} (${m.id}) from your roster permanently.`, 'Delete', () => {
+        state.members = state.members.filter(x => x.id !== id);
+        saveState();
+        showToast(`${m.name} removed.`, 'info');
+        renderActiveView();
+      });
+    }
+
+    function openWhatsAppById(id, forceType = null) {
+      const m = state.members.find(x => x.id === id);
+      if (m) openWhatsApp(m, forceType);
+    }
+
+    function openRenewModal(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('r-member-id').value = m.id;
+      document.getElementById('renew-member-subtitle').textContent = `${m.name} • Current Exp: ${prettyDate(m.expiryDate)}`;
+      const sel = document.getElementById('r-plan');
+      populatePlanSelect(sel, m.planId);
+      const start = diffDaysFromToday(m.expiryDate) > 0 ? m.expiryDate : todayYMD();
+      document.getElementById('r-start').value = start;
+      onRenewPlanChange();
+      openModal('renew-modal');
+    }
+
+    function onRenewPlanChange() {
+      const sel = document.getElementById('r-plan');
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById('r-paid').value = Number(opt?.dataset.price || 0);
+      recalcRenewExpiry();
+    }
+
+    function recalcRenewExpiry() {
+      const sel = document.getElementById('r-plan');
+      const opt = sel.options[sel.selectedIndex];
+      const days = Number(opt?.dataset.days || 30);
+      const start = document.getElementById('r-start').value || todayYMD();
+      document.getElementById('r-expiry').value = addDays(start, days);
+    }
+
+    document.getElementById('renew-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('r-member-id').value;
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      const sel = document.getElementById('r-plan');
+      const plan = state.plans.find(p => p.id === sel.value) || state.plans[0];
+      const start = document.getElementById('r-start').value;
+      const expiry = document.getElementById('r-expiry').value;
+      const paid = Number(document.getElementById('r-paid').value || 0);
+      const pending = Math.max(0, Number(plan.price) - paid);
+      const mode = document.getElementById('r-mode').value;
+
+      m.planId = plan.id;
+      m.planName = plan.name;
+      m.fee = plan.price;
+      m.paid = paid;
+      m.pending = pending;
+      m.joinDate = start;
+      m.expiryDate = expiry;
+      m.mode = mode;
+
+      state.payments.unshift({
+        id: `RCPT-${Date.now().toString().slice(-5)}`,
+        memberId: m.id,
+        memberName: m.name,
+        phone: m.phone,
+        planName: plan.name,
+        amount: paid,
+        pending,
+        mode,
+        date: todayYMD(),
+        expiryDate: expiry,
+        type: 'Renewal'
+      });
+
+      saveState();
+      closeModal('renew-modal');
+      showToast(`${m.name} renewed till ${prettyDate(expiry)}!`);
+      renderActiveView();
+    });
+
+    function openReceiptModal(id) {
+      const m = state.members.find(x => x.id === id);
+      if (!m) return;
+      const lastPay = state.payments.find(p => p.memberId === m.id) || { id: `RCPT-${m.id}`, date: m.joinDate, mode: m.mode, amount: m.paid };
+      document.getElementById('receipt-card-content').innerHTML = `
+        <div class="bg-[#0F172A] text-white rounded-xl p-4 mb-4 text-center">
+          <div class="text-[10px] font-mono uppercase tracking-widest text-emerald-400">Official Payment Receipt</div>
+          <div class="text-lg font-extrabold mt-0.5">${escapeHtml(state.settings.businessName)}</div>
+          <div class="text-[11px] text-slate-400">${escapeHtml(state.settings.address)}</div>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-slate-500">Receipt No.</span><span class="font-mono font-bold">${escapeHtml(lastPay.id)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Date</span><span class="font-mono font-bold">${prettyDate(lastPay.date)}</span></div>
+          <div class="border-t border-dashed border-slate-200 my-2"></div>
+          <div class="flex justify-between"><span class="text-slate-500">${getEntityLabel()} Name</span><span class="font-bold text-slate-900">${escapeHtml(m.name)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">${getEntityLabel()} ID</span><span class="font-mono font-bold">${escapeHtml(m.id)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Plan</span><span class="font-bold">${escapeHtml(m.planName)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Valid Till</span><span class="font-mono font-bold text-emerald-700">${prettyDate(m.expiryDate)}</span></div>
+          <div class="border-t border-dashed border-slate-200 my-2"></div>
+          <div class="flex justify-between text-sm"><span class="font-bold text-slate-700">Amount Paid</span><span class="font-mono font-extrabold text-emerald-600">${formatCurrency(m.paid)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Payment Mode</span><span class="font-bold">${escapeHtml(m.mode)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Pending Due</span><span class="font-mono font-bold ${Number(m.pending)>0?'text-rose-600':'text-slate-400'}">${formatCurrency(m.pending)}</span></div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-400 font-mono">UPI: ${escapeHtml(state.settings.upi)} • Ph: ${escapeHtml(state.settings.phone)}</div>
+      `;
+      document.getElementById('receipt-wa-btn').onclick = () => openWhatsApp(m, 'receipt');
+      openModal('receipt-modal');
+    }
+
+    function printReceipt() {
+      const html = document.getElementById('receipt-card-content').innerHTML;
+      const area = document.getElementById('print-area');
+      area.innerHTML = `<div style="max-width:380px;margin:20px auto;border:1px solid #cbd5e1;border-radius:16px;padding:20px;font-family:'Plus Jakarta Sans',sans-serif;">${html}</div>`;
+      window.print();
+    }
+
+    // =========================================================================
+    // 8. VIEW 3: QR REGISTRATION (STANDEE + KIOSK FORM)
+    // =========================================================================
+    function getRegistrationUrl() {
+      if (state.settings.useCustomQr && state.settings.customQrUrl.trim()) {
+        return state.settings.customQrUrl.trim();
+      }
+      return `${window.location.href.split('#')[0]}#register`;
+    }
+
+    function renderQRSection(container) {
+      const regUrl = getRegistrationUrl();
+      container.innerHTML = `
+        <div class="view-animate space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">QR Registration & Desk Standee</h1>
+              <p class="text-xs text-slate-500">Step 1: FORM — Let walk-ins scan & register in 15 seconds</p>
+            </div>
+            <div class="inline-flex bg-slate-200/80 p-1 rounded-xl self-start">
+              <button onclick="qrSubView='standee';renderQRSection(document.getElementById('main-content'))" class="px-4 py-1.5 rounded-lg text-xs font-bold transition min-h-[34px] ${qrSubView==='standee'?'bg-white text-slate-900 shadow-sm':'text-slate-600'}">Printable Standee</button>
+              <button onclick="qrSubView='kiosk';renderQRSection(document.getElementById('main-content'))" class="px-4 py-1.5 rounded-lg text-xs font-bold transition min-h-[34px] ${qrSubView==='kiosk'?'bg-white text-slate-900 shadow-sm':'text-slate-600'}">Self-Registration Form</button>
+            </div>
+          </div>
+
+          ${qrSubView === 'standee' ? `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <!-- Controls -->
+              <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <h2 class="font-bold text-slate-900 text-sm">QR Destination Settings</h2>
+                <div class="space-y-2.5">
+                  <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${!state.settings.useCustomQr ? 'border-emerald-500 bg-emerald-50/50' : 'border-slate-200'}">
+                    <input type="radio" name="qrDest" ${!state.settings.useCustomQr ? 'checked' : ''} onchange="state.settings.useCustomQr=false;saveState();renderQRSection(document.getElementById('main-content'))" class="mt-1 min-h-auto" />
+                    <div>
+                      <div class="text-xs font-bold text-slate-900">Built-in Kiosk Form (#register)</div>
+                      <div class="text-[11px] text-slate-500">Opens this app's registration form directly</div>
+                    </div>
+                  </label>
+                  <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${state.settings.useCustomQr ? 'border-emerald-500 bg-emerald-50/50' : 'border-slate-200'}">
+                    <input type="radio" name="qrDest" ${state.settings.useCustomQr ? 'checked' : ''} onchange="state.settings.useCustomQr=true;saveState();renderQRSection(document.getElementById('main-content'))" class="mt-1 min-h-auto" />
+                    <div class="w-full">
+                      <div class="text-xs font-bold text-slate-900">Custom Google Form / Link</div>
+                      <input id="custom-qr-input" type="url" value="${escapeHtml(state.settings.customQrUrl)}" placeholder="https://forms.gle/..." class="mt-2 w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono" />
+                    </div>
+                  </label>
+                </div>
+                <div class="grid grid-cols-1 gap-2 pt-1">
+                  <button onclick="printStandee()" class="w-full py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                    Print / Save Standee PDF
+                  </button>
+                  <button onclick="copyText('${escapeHtml(regUrl)}','Registration link copied!')" class="w-full py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200">
+                    Copy Registration Link
+                  </button>
+                  <button onclick="openKioskMode()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+                    Open Full-Screen Kiosk View →
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Printable Standee Preview -->
+              <div class="lg:col-span-7 flex justify-center">
+                <div id="standee-poster" class="w-full max-w-md bg-[#0F172A] text-white rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-emerald-500 text-center relative overflow-hidden">
+                  <div class="inline-block px-3 py-1 rounded-full bg-[#FACC15] text-slate-950 font-extrabold text-[11px] uppercase tracking-wider mb-3">Quick Digital Check-In</div>
+                  <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${escapeHtml(state.settings.businessName)}</h2>
+                  <p class="text-emerald-400 text-sm font-semibold mt-1">${escapeHtml(state.settings.tagline || 'Scan to Register • Instant Entry')}</p>
+
+                  <div class="bg-white rounded-2xl p-5 my-6 inline-block shadow-xl">
+                    <div id="standee-qr" class="qr-box"></div>
+                  </div>
+
+                  <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-bold mb-5">
+                    <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700"><div class="text-[#FACC15] font-mono">01</div><div class="mt-0.5">Scan QR</div></div>
+                    <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700"><div class="text-[#FACC15] font-mono">02</div><div class="mt-0.5">Fill Details</div></div>
+                    <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700"><div class="text-[#FACC15] font-mono">03</div><div class="mt-0.5">Pay via UPI</div></div>
+                  </div>
+
+                  <div class="bg-emerald-500/15 border border-emerald-500/30 rounded-xl px-4 py-2.5 text-xs font-mono text-emerald-300">
+                    UPI: <strong>${escapeHtml(state.settings.upi)}</strong>
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-3">Ph: ${escapeHtml(state.settings.phone)} • ${escapeHtml(state.settings.address)}</div>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="max-w-lg mx-auto" id="embedded-kiosk-container"></div>
+          `}
+        </div>
+      `;
+
+      if (qrSubView === 'standee') {
+        renderQR(document.getElementById('standee-qr'), regUrl, 190);
+        const inp = document.getElementById('custom-qr-input');
+        if (inp) {
+          inp.addEventListener('input', e => {
+            state.settings.customQrUrl = e.target.value;
+            state.settings.useCustomQr = true;
+            saveState();
+            renderQR(document.getElementById('standee-qr'), getRegistrationUrl(), 190);
+          });
+        }
+      } else {
+        renderKioskForm(document.getElementById('embedded-kiosk-container'), false);
+      }
+    }
+
+    function printStandee() {
+      const poster = document.getElementById('standee-poster');
+      if (!poster) return;
+      const area = document.getElementById('print-area');
+      area.innerHTML = `<div style="display:flex;justify-content:center;padding:24px;">${poster.outerHTML}</div>`;
+      window.print();
+    }
+
+    function openKioskMode() {
+      document.getElementById('app-shell').classList.add('hidden');
+      const overlay = document.getElementById('kiosk-overlay');
+      overlay.classList.remove('hidden');
+      renderKioskForm(overlay, true);
+    }
+
+    function closeKioskMode() {
+      document.getElementById('kiosk-overlay').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      if (window.location.hash === '#register') {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      renderActiveView();
+    }
+
+    function renderKioskForm(target, isFullScreen) {
+      const planOpts = state.plans.map(p =>
+        `<option value="${p.id}" data-price="${p.price}" data-days="${p.days}">${escapeHtml(p.name)} — ${formatCurrency(p.price)} (${p.days} days)</option>`
+      ).join('');
+      target.innerHTML = `
+        <div class="w-full max-w-md mx-auto bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto">
+          <div class="bg-[#0F172A] text-white p-5 text-center relative">
+            ${isFullScreen ? `<button onclick="closeKioskMode()" class="absolute right-3 top-3 text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-lg min-h-auto">Owner Exit</button>` : ''}
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mb-1.5">Self-Registration</span>
+            <h2 class="text-xl font-extrabold">${escapeHtml(state.settings.businessName)}</h2>
+            <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(state.settings.tagline || 'Fill details to get your digital ID')}</p>
+          </div>
+          <form id="kiosk-reg-form" class="p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Full Name *</label>
+              <input id="k-name" required type="text" placeholder="Enter your full name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">WhatsApp Number (10 digits) *</label>
+              <input id="k-phone" required type="tel" maxlength="10" pattern="[0-9]{10}" placeholder="9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Choose Plan *</label>
+              <select id="k-plan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">${planOpts}</select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Start Date</label>
+                <input id="k-start" type="date" value="${todayYMD()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Payment Method</label>
+                <select id="k-mode" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="UPI">Pay via UPI QR</option>
+                  <option value="Cash">Pay at Desk</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25">Complete Registration</button>
+          </form>
+          <div id="kiosk-success" class="hidden p-5 text-center space-y-4"></div>
+        </div>
+      `;
+
+      document.getElementById('kiosk-reg-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('k-name').value.trim();
+        const phone = document.getElementById('k-phone').value.replace(/\D/g, '');
+        if (phone.length !== 10) { showToast('Enter 10-digit WhatsApp number', 'error'); return; }
+        const sel = document.getElementById('k-plan');
+        const plan = state.plans.find(p => p.id === sel.value) || state.plans[0];
+        const joinDate = document.getElementById('k-start').value || todayYMD();
+        const expiryDate = addDays(joinDate, plan.days);
+        const mode = document.getElementById('k-mode').value;
+        const paid = mode === 'UPI' ? plan.price : 0;
+        const pending = mode === 'UPI' ? 0 : plan.price;
+
+        const nextNum = state.members.reduce((max, x) => Math.max(max, parseInt(String(x.id).replace(/\D/g, ''), 10) || 100), 100) + 1;
+        const newId = `MD-${nextNum}`;
+        state.members.unshift({ id: newId, name, phone, planId: plan.id, planName: plan.name, joinDate, expiryDate, fee: plan.price, paid, pending, mode, notes: 'QR Self-Registered', lastReminded: null });
+        state.payments.unshift({ id: `RCPT-${Date.now().toString().slice(-5)}`, memberId: newId, memberName: name, phone, planName: plan.name, amount: paid, pending, mode, date: todayYMD(), expiryDate, type: 'QR Registration' });
+        saveState();
+
+        document.getElementById('kiosk-reg-form').classList.add('hidden');
+        const succ = document.getElementById('kiosk-success');
+        succ.classList.remove('hidden');
+        succ.innerHTML = `
+          <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">Registration Successful!</h3>
+            <p class="text-xs text-slate-500 mt-1">Welcome to ${escapeHtml(state.settings.businessName)}, <strong>${escapeHtml(name)}</strong></p>
+          </div>
+          <div class="bg-slate-50 rounded-2xl p-3.5 text-xs font-mono space-y-1.5 border border-slate-200 text-left">
+            <div class="flex justify-between"><span class="text-slate-500">ID:</span><strong>${newId}</strong></div>
+            <div class="flex justify-between"><span class="text-slate-500">Plan:</span><strong>${escapeHtml(plan.name)} (${formatCurrency(plan.price)})</strong></div>
+            <div class="flex justify-between"><span class="text-slate-500">Valid Till:</span><strong class="text-emerald-700">${prettyDate(expiryDate)}</strong></div>
+          </div>
+          ${mode === 'UPI' ? `
+            <div class="bg-emerald-50/70 rounded-2xl p-4 border border-emerald-200">
+              <div class="text-xs font-bold text-emerald-900 mb-2">Scan to Pay ${formatCurrency(plan.price)} via UPI</div>
+              <div id="kiosk-upi-qr" class="qr-box bg-white p-3 rounded-xl inline-block shadow-sm"></div>
+              <div class="text-[11px] font-mono text-emerald-700 mt-2">${escapeHtml(state.settings.upi)}</div>
+            </div>
+          ` : `<div class="text-xs bg-amber-50 text-amber-800 p-3 rounded-xl border border-amber-200 font-semibold">Please pay ${formatCurrency(plan.price)} at the front desk.</div>`}
+          <button onclick="${isFullScreen ? 'openKioskMode()' : 'renderKioskForm(document.getElementById(\'embedded-kiosk-container\'),false)'}" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Register Another Person</button>
+        `;
+        if (mode === 'UPI') {
+          renderQR(document.getElementById('kiosk-upi-qr'), buildUpiUrl(plan.price, `${newId} ${plan.name}`), 150);
+        }
+        showToast('New QR registration saved!');
+      });
+    }
+
+    // =========================================================================
+    // 9. VIEW 4: AUTOMATE (WHATSAPP STUDIO, QUEUE, UPI QR, BACKUP)
+    // =========================================================================
+    function renderAutomate(container) {
+      const today = todayYMD();
+      const queue = state.members
+        .map(m => ({ m, st: getMemberStatus(m) }))
+        .filter(({ st }) => st.code === 'expiring' || st.code === 'expired')
+        .filter(({ m }) => !hideRemindedToday || m.lastReminded !== today)
+        .sort((a, b) => a.st.diff - b.st.diff);
+
+      const vars = ['{name}', '{business}', '{plan}', '{expiry}', '{amount}', '{pending}', '{upi}', '{days}'];
+
+      container.innerHTML = `
+        <div class="view-animate space-y-5">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Automate & Reminders</h1>
+            <p class="text-xs text-slate-500">Zero-cost WhatsApp templates, daily renewal queue & direct UPI QR</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Template Studio -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-bold text-slate-900 text-sm sm:text-base">WhatsApp Message Studio</h2>
+                <div class="flex gap-1.5">
+                  <button onclick="applyTemplateLang('hinglish')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold min-h-[32px]">Hinglish</button>
+                  <button onclick="applyTemplateLang('english')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold min-h-[32px]">English</button>
+                  <button onclick="applyTemplateLang('hindi')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold min-h-[32px]">Hindi</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${[
+                  { id: 'reminder', label: 'Expiring Soon' },
+                  { id: 'overdue', label: 'Overdue' },
+                  { id: 'welcome', label: 'Welcome' },
+                  { id: 'receipt', label: 'Receipt' }
+                ].map(t => `
+                  <button onclick="activeTemplateType='${t.id}';renderAutomate(document.getElementById('main-content'))" class="px-3 py-1.5 rounded-xl text-xs font-bold border min-h-[34px] ${activeTemplateType===t.id?'bg-[#0F172A] text-white border-[#0F172A]':'bg-slate-50 text-slate-600 border-slate-200'}">${t.label}</button>
+                `).join('')}
+              </div>
+              <textarea id="tpl-textarea" rows="5" class="w-full p-3.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">${escapeHtml(state.templates[activeTemplateType] || '')}</textarea>
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <span class="text-[11px] font-semibold text-slate-400 mr-1">Insert:</span>
+                ${vars.map(v => `<button onclick="insertTplVar('${v}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono text-[11px] font-bold min-h-[28px]">${v}</button>`).join('')}
+              </div>
+            </div>
+
+            <!-- Instant UPI Payment QR Generator -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col items-center text-center space-y-3">
+              <div class="w-full text-left">
+                <h2 class="font-bold text-slate-900 text-sm sm:text-base">Quick UPI Payment QR</h2>
+                <p class="text-[11px] text-slate-500">Zero gateway fee — money goes direct to your UPI</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2 w-full">
+                <input id="upi-amount" type="number" value="${state.plans[0]?.price || 1000}" min="1" class="px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono font-bold" placeholder="Amount ₹" />
+                <input id="upi-note" type="text" value="Membership Renewal" class="px-3 py-2 rounded-xl border border-slate-200 text-xs" placeholder="Note" />
+              </div>
+              <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div id="quick-upi-qr" class="qr-box bg-white p-2 rounded-xl"></div>
+                <div class="text-xs font-mono font-bold text-emerald-700 mt-2">${escapeHtml(state.settings.upi)}</div>
+              </div>
+              <button onclick="copyText(buildUpiUrl(document.getElementById('upi-amount').value, document.getElementById('upi-note').value), 'UPI Link Copied!')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Copy UPI Payment Link</button>
+            </div>
+          </div>
+
+          <!-- Daily Renewal Queue -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <h2 class="font-bold text-slate-900 text-base">Daily Renewal Sending Queue (${queue.length})</h2>
+                <p class="text-xs text-slate-500">Zero-cost one-tap WhatsApp links. (Optional: connect WhatsApp Business API later for 100% hands-free automation.)</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input type="checkbox" ${hideRemindedToday?'checked':''} onchange="hideRemindedToday=this.checked;renderAutomate(document.getElementById('main-content'))" class="min-h-auto" />
+                  Hide reminded today
+                </label>
+                <button onclick="resetTodayReminders()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold min-h-[32px]">Reset Log</button>
+              </div>
+            </div>
+            ${queue.length === 0 ? `
+              <div class="p-8 text-center text-sm text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No pending reminders right now. 🎉</div>
+            ` : `
+              <div class="divide-y divide-slate-100">
+                ${queue.map(({ m, st }) => {
+                  const reminded = m.lastReminded === today;
+                  return `
+                    <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-bold text-sm text-slate-900">${escapeHtml(m.name)}</span>
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${st.color==='rose'?'bg-rose-50 text-rose-700 border-rose-200':'bg-amber-50 text-amber-700 border-amber-200'}">${st.label}</span>
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${reminded?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}">${reminded?'Reminded Today':'Not Sent'}</span>
+                        </div>
+                        <div class="text-xs font-mono text-slate-500 mt-0.5">${escapeHtml(m.phone)} • ${escapeHtml(m.planName)} • Exp: ${prettyDate(m.expiryDate)}</div>
+                      </div>
+                      <button onclick="openWhatsAppById('${m.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">Send on WhatsApp</button>
+                    </div>`;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <!-- Backup & Google Sheets Sync -->
+          <div class="bg-[#0F172A] text-white rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="font-bold text-base">Data Backup & Google Sheets Export</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Download CSV → Open Google Sheets → File → Import → Upload.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportMembersCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Members CSV</button>
+              <button onclick="exportPaymentsCSV()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold">Payments CSV</button>
+              <button onclick="exportJSONBackup()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold">JSON Backup</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('tpl-textarea').addEventListener('input', e => {
+        state.templates[activeTemplateType] = e.target.value;
+        saveState();
+      });
+
+      const refreshUpi = () => {
+        const am = document.getElementById('upi-amount').value || 0;
+        const note = document.getElementById('upi-note').value || '';
+        renderQR(document.getElementById('quick-upi-qr'), buildUpiUrl(am, note), 140);
+      };
+      refreshUpi();
+      document.getElementById('upi-amount').addEventListener('input', refreshUpi);
+      document.getElementById('upi-note').addEventListener('input', refreshUpi);
+    }
+
+    function applyTemplateLang(lang) {
+      state.templates = JSON.parse(JSON.stringify(TEMPLATE_PRESETS[lang]));
+      saveState();
+      showToast(`Applied ${lang} templates!`);
+      renderAutomate(document.getElementById('main-content'));
+    }
+
+    function insertTplVar(v) {
+      const ta = document.getElementById('tpl-textarea');
+      if (!ta) return;
+      const start = ta.selectionStart || ta.value.length;
+      ta.value = ta.value.slice(0, start) + v + ta.value.slice(ta.selectionEnd || start);
+      state.templates[activeTemplateType] = ta.value;
+      saveState();
+      ta.focus();
+    }
+
+    function resetTodayReminders() {
+      state.members.forEach(m => { if (m.lastReminded === todayYMD()) m.lastReminded = null; });
+      saveState();
+      showToast("Today's reminder log reset", 'info');
+      renderAutomate(document.getElementById('main-content'));
+    }
+
+    // =========================================================================
+    // 10. VIEW 5: SELL / AGENCY KIT (Proposal Card + Pricing + Scripts)
+    // =========================================================================
+    function renderSellKit(container) {
+      const pr = state.proposal;
+      const delivs = [
+        { k: 'qr', label: 'QR registration & desk standee' },
+        { k: 'tracking', label: 'Membership tracking database' },
+        { k: 'reminders', label: 'WhatsApp renewal reminders' },
+        { k: 'upi', label: 'Direct UPI payment QR setup' },
+        { k: 'dashboard', label: 'Owner analytics dashboard' },
+        { k: 'training', label: 'Setup and staff training' },
+        { k: 'import', label: 'Old register / CSV data import' }
+      ];
+
+      const scripts = [
+        {
+          title: 'Walk-in 30-Second Pitch (Hinglish)',
+          text: `Sir, aapke yahan har mahine kiski membership expire ho rahi hai aur kisne fee nahi di — register mein check karne mein time lagta hai aur 5-10 renewals miss ho jate hain. Main ek simple QR + WhatsApp system setup kar deta hoon: customer scan karke details bharega, dashboard mein date track hogi, aur ek tap mein WhatsApp reminder chala jayega. 2 minute mein live demo dikhaoon?`
+        },
+        {
+          title: 'WhatsApp Cold DM / Follow-up',
+          text: `Hi Sir, main local businesses ke liye QR Registration + Membership Tracking + WhatsApp Renewal setup banata hoon (no heavy monthly software). Register ka jhanjhat khatam aur renewals time par milte hain. Aapke liye 1 sample proposal bhejun kya?`
+        },
+        {
+          title: 'Handling "Mehnga Hai" Objection',
+          text: `Sir, aapka ek mahine ka average plan ₹1,000–₹1,500 hai. Agar yeh system har mahine sirf 2-3 missed renewals bhi bacha leta hai, to pehle 2-3 mahine mein hi poora setup free ho jata hai — uske baad seedha profit hai!`
+        },
+        {
+          title: 'Handling "Copy/Register Se Chal Raha Hai"',
+          text: `Bilkul sir, register kaam karta hai — par register khud WhatsApp reminder nahi bhejta aur na hi ek click mein batata hai ki iss hafte kaun expire ho raha hai. Ek baar digital hone ke baad aapko 10 second mein poora hisaab dikhega.`
+        }
+      ];
+
+      const checklistSteps = [
+        'Customize business name, niche, plans & UPI ID in Settings',
+        'Import existing register data or add first 5 active members',
+        'Print & laminate the QR Desk Standee from QR tab',
+        'Show owner a 5-minute live phone demo (Add, WA, Renew)',
+        'Toggle ON "Client Handoff Mode" & collect final payment'
+      ];
+
+      container.innerHTML = `
+        <div class="view-animate space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FACC15] text-slate-950 uppercase tracking-wider mb-1">Agency Sales Kit</div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Sell This Setup Locally</h1>
+              <p class="text-xs text-slate-500">Live proposal card generator, pricing tiers & ready-to-use sales scripts</p>
+            </div>
+            <button onclick="state.settings.clientHandoff=true;saveState();switchTab('settings')" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-900 text-white self-start">Hide for Client Handoff</button>
+          </div>
+
+          <!-- Proposal Generator -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5">
+              <h2 class="font-bold text-slate-900 text-sm">Customize Quotation Card</h2>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Client Business Name</label>
+                <input id="p-client" type="text" value="${escapeHtml(pr.clientName)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Quote Title</label>
+                <input id="p-title" type="text" value="${escapeHtml(pr.title)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">One-Time Setup Price (₹)</label>
+                <input id="p-price" type="number" value="${pr.price}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono font-bold" />
+                <div class="flex gap-1.5 mt-2">
+                  <button onclick="setQuotePrice(4999)" class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold font-mono min-h-[30px]">₹4,999</button>
+                  <button onclick="setQuotePrice(8999)" class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold font-mono min-h-[30px]">₹8,999</button>
+                  <button onclick="setQuotePrice(14999)" class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold font-mono min-h-[30px]">₹14,999</button>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-1">
+                <div class="text-xs font-semibold text-slate-600">Included Deliverables</div>
+                ${delivs.map(d => `
+                  <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" ${pr.deliverables[d.k]?'checked':''} onchange="state.proposal.deliverables['${d.k}']=this.checked;saveState();updateProposalCard()" class="min-h-auto" />
+                    <span>${d.label}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button onclick="printProposal()" class="flex-1 py-2.5 rounded-xl bg-[#0F172A] text-white text-xs font-bold">Print PDF</button>
+                <button onclick="shareProposalWA()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Share on WA</button>
+              </div>
+            </div>
+
+            <!-- Sharp Proposal Card Preview -->
+            <div class="lg:col-span-7">
+              <div id="proposal-preview-card" class="bg-[#0F172A] rounded-3xl p-5 sm:p-7 shadow-2xl border border-slate-800">
+                <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-5">
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border border-emerald-500/50 text-emerald-400 bg-emerald-500/10">✓ FORM</span>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border border-emerald-500/50 text-emerald-400 bg-emerald-500/10">✓ DATA</span>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border border-emerald-500/50 text-emerald-400 bg-emerald-500/10">✓ AUTOMATE</span>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-[#FACC15] text-slate-950">4 SELL</span>
+                </div>
+                <div id="proposal-inner-white" class="bg-white rounded-2xl p-5 sm:p-7 text-slate-900 shadow-xl"></div>
+                <p class="text-[11px] text-[#FACC15] text-center font-medium mt-4 px-2">Hosting, optional WhatsApp Business API messages & payment gateway fees are separate if opted.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3-Tier Pricing Guide -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="text-xs font-bold text-slate-500 uppercase">Starter Package</div>
+              <div class="text-2xl font-extrabold font-mono text-slate-900 mt-1">₹3,999–₹5,999</div>
+              <p class="text-xs text-slate-500 mt-1">Best for small local shops, gyms & tutors</p>
+              <ul class="text-xs text-slate-700 space-y-1.5 mt-3 list-disc pl-4">
+                <li>QR registration form & standee</li>
+                <li>Member tracking & dashboard</li>
+                <li>One-tap manual WhatsApp links</li>
+                <li>Direct UPI QR (zero gateway fee)</li>
+              </ul>
+            </div>
+            <div class="bg-[#0F172A] text-white rounded-2xl border-2 border-emerald-500 p-5 shadow-xl">
+              <div class="flex items-center justify-between"><span class="text-xs font-bold text-emerald-400 uppercase">Growth Package</span><span class="text-[10px] font-bold bg-[#FACC15] text-slate-950 px-2 py-0.5 rounded-full">POPULAR</span></div>
+              <div class="text-2xl font-extrabold font-mono mt-1">₹7,999–₹10,999</div>
+              <p class="text-xs text-slate-400 mt-1">Best for busy gyms, PGs & coaching hubs</p>
+              <ul class="text-xs text-slate-200 space-y-1.5 mt-3 list-disc pl-4">
+                <li>Everything in Starter</li>
+                <li>Full old register data import</li>
+                <li>Custom branded standee & receipts</li>
+                <li>Staff training + 30-day support</li>
+              </ul>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="text-xs font-bold text-slate-500 uppercase">Pro API Suite</div>
+              <div class="text-2xl font-extrabold font-mono text-slate-900 mt-1">₹12,999–₹18,000+</div>
+              <p class="text-xs text-slate-500 mt-1">For multi-branch setups wanting automation</p>
+              <ul class="text-xs text-slate-700 space-y-1.5 mt-3 list-disc pl-4">
+                <li>Everything in Growth</li>
+                <li>WhatsApp Business API setup*</li>
+                <li>Online payment gateway link*</li>
+                <li>*Third-party fees paid by client</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Scripts & Checklist -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="space-y-3">
+              <h2 class="font-bold text-slate-900 text-base">Copy-Paste Sales Scripts</h2>
+              ${scripts.map((sc, i) => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="font-bold text-xs text-slate-900">${sc.title}</span>
+                    <button onclick="copyText(${JSON.stringify(sc.text).replace(/"/g, '&quot;')}, 'Script copied!')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold min-h-[28px]">Copy</button>
+                  </div>
+                  <p class="text-xs text-slate-600 leading-relaxed">${sc.text}</p>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm h-fit">
+              <h2 class="font-bold text-slate-900 text-base mb-1">5-Step Client Setup Checklist</h2>
+              <p class="text-xs text-slate-500 mb-3">Tick off each step when onboarding a paying client</p>
+              <div class="space-y-2.5">
+                ${checklistSteps.map((step, i) => `
+                  <label class="flex items-start gap-3 p-3 rounded-xl border ${state.checklist[i]?'bg-emerald-50/60 border-emerald-200':'bg-slate-50 border-slate-200'} cursor-pointer">
+                    <input type="checkbox" ${state.checklist[i]?'checked':''} onchange="state.checklist[${i}]=this.checked;saveState();renderSellKit(document.getElementById('main-content'))" class="mt-0.5 min-h-auto" />
+                    <span class="text-xs font-semibold ${state.checklist[i]?'line-through text-emerald-700':'text-slate-800'}">${step}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      updateProposalCard();
+      document.getElementById('p-client').addEventListener('input', e => { state.proposal.clientName = e.target.value; saveState(); updateProposalCard(); });
+      document.getElementById('p-title').addEventListener('input', e => { state.proposal.title = e.target.value; saveState(); updateProposalCard(); });
+      document.getElementById('p-price').addEventListener('input', e => { state.proposal.price = Number(e.target.value || 0); saveState(); updateProposalCard(); });
+    }
+
+    function setQuotePrice(val) {
+      state.proposal.price = val;
+      saveState();
+      const inp = document.getElementById('p-price');
+      if (inp) inp.value = val;
+      updateProposalCard();
+    }
+
+    function updateProposalCard() {
+      const box = document.getElementById('proposal-inner-white');
+      if (!box) return;
+      const pr = state.proposal;
+      const map = {
+        qr: 'QR registration & desk standee',
+        tracking: 'Membership tracking database',
+        reminders: 'WhatsApp renewal reminders',
+        upi: 'Direct UPI payment QR setup',
+        dashboard: 'Owner analytics dashboard',
+        training: 'Setup and staff training',
+        import: 'Old register / CSV data import'
+      };
+      const items = Object.keys(map).filter(k => pr.deliverables[k]);
+      box.innerHTML = `
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <span>Proposal</span>
+          <span>for ${escapeHtml(pr.clientName || 'Your Business')}</span>
+        </div>
+        <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1 tracking-tight">${escapeHtml(pr.title || 'AUTOMATION SETUP')}</h3>
+        <div class="text-xs font-bold text-slate-500 mt-4 mb-2">Includes</div>
+        <ul class="space-y-2">
+          ${items.map(k => `
+            <li class="flex items-center gap-2.5 text-sm font-bold text-slate-800">
+              <span class="w-5 h-5 rounded-full bg-slate-900 text-emerald-400 flex items-center justify-center text-[11px] shrink-0">✓</span>
+              <span>${map[k]}</span>
+            </li>
+          `).join('')}
+        </ul>
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+          <div class="text-xs text-slate-500 leading-tight font-medium">Example quotation<br/>One-time setup</div>
+          <div class="bg-[#FACC15] text-slate-950 font-mono font-extrabold text-2xl sm:text-3xl px-4 py-2 rounded-xl shadow-sm">₹${Number(pr.price||0).toLocaleString('en-IN')}</div>
+        </div>
+      `;
+    }
+
+    function printProposal() {
+      const card = document.getElementById('proposal-preview-card');
+      if (!card) return;
+      document.getElementById('print-area').innerHTML = `<div style="max-width:560px;margin:24px auto;">${card.outerHTML}</div>`;
+      window.print();
+    }
+
+    function shareProposalWA() {
+      const pr = state.proposal;
+      const msg = `*${pr.title}* — for ${pr.clientName}\n\nOne-Time Setup: ₹${Number(pr.price||0).toLocaleString('en-IN')}\nIncludes:\n• QR Registration Standee\n• Membership Tracking & Dashboard\n• WhatsApp Renewal Reminders\n• Direct UPI QR & Setup Training\n\n(Hosting/API/Payment gateway fees separate if opted.)`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================================
+    // 11. VIEW 6: SETTINGS (Business, Niche, Plans CRUD, Data, Handoff)
+    // =========================================================================
+    function renderSettings(container) {
+      const s = state.settings;
+      container.innerHTML = `
+        <div class="view-animate space-y-5 max-w-4xl">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Settings & White-Label Setup</h1>
+            <p class="text-xs text-slate-500">Customize this app for any local business niche in 30 seconds</p>
+          </div>
+
+          <!-- Niche Preset Switcher -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h2 class="font-bold text-slate-900 text-sm">Switch Business Niche Preset</h2>
+            <div class="flex flex-wrap gap-2">
+              ${Object.keys(NICHE_PRESETS).map(k => `
+                <button onclick="switchNichePreset('${k}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${s.niche===k?'bg-[#0F172A] text-white border-[#0F172A]':'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${NICHE_PRESETS[k].label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Business Profile Form -->
+          <form id="settings-form" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h2 class="font-bold text-slate-900 text-sm">Business Profile</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Business Name</label>
+                <input id="s-biz" type="text" value="${escapeHtml(s.businessName)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Owner Name</label>
+                <input id="s-owner" type="text" value="${escapeHtml(s.ownerName)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Business Phone</label>
+                <input id="s-phone" type="tel" value="${escapeHtml(s.phone)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">UPI ID (for payment QR)</label>
+                <input id="s-upi" type="text" value="${escapeHtml(s.upi)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Address / Area</label>
+                <input id="s-addr" type="text" value="${escapeHtml(s.address)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Expiring-Soon Window (Days)</label>
+                <input id="s-win" type="number" min="1" max="30" value="${s.expiringWindow}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">QR Standee Tagline</label>
+                <input id="s-tag" type="text" value="${escapeHtml(s.tagline || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Save Business Settings</button>
+          </form>
+
+          <!-- Membership Plans CRUD -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <h2 class="font-bold text-slate-900 text-sm">Membership Plans</h2>
+            <div class="space-y-2">
+              ${state.plans.map(p => `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                  <div>
+                    <span class="font-bold text-slate-900">${escapeHtml(p.name)}</span>
+                    <span class="text-xs font-mono text-slate-500 ml-2">${p.days} days • <strong>${formatCurrency(p.price)}</strong></span>
+                  </div>
+                  <button onclick="deletePlan('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold min-h-[30px]">Delete</button>
+                </div>
+              `).join('')}
+            </div>
+            <form id="add-plan-form" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+              <input id="np-name" required placeholder="Plan name" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              <input id="np-days" required type="number" min="1" placeholder="Days (30)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+              <input id="np-price" required type="number" min="0" placeholder="Price ₹" class="px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+              <button type="submit" class="sm:col-span-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Add New Plan</button>
+            </form>
+          </div>
+
+          <!-- Client Handoff Mode -->
+          <div class="bg-[#0F172A] text-white rounded-2xl p-5 flex items-center justify-between gap-4">
+            <div>
+              <h2 class="font-bold text-sm">Client Handoff Mode</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Hide the "Sell / Agency Kit" tab when handing this app to a paying client.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" ${s.clientHandoff?'checked':''} onchange="state.settings.clientHandoff=this.checked;saveState();renderNavigation();showToast(this.checked?'Client Handoff ON (Sell tab hidden)':'Agency Mode ON')" class="sr-only peer" />
+              <div class="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+
+          <!-- Data Management -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h2 class="font-bold text-slate-900 text-sm">Data Backup & Reset</h2>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportJSONBackup()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Export JSON Backup</button>
+              <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer flex items-center">
+                Import JSON Backup
+                <input type="file" accept=".json" onchange="importJSONBackup(event)" class="hidden" />
+              </label>
+              <button onclick="resetToDemoData()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">Reload Demo Data</button>
+              <button onclick="clearAllMembers()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">Clear Demo Data & Start Fresh</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('settings-form').addEventListener('submit', e => {
+        e.preventDefault();
+        state.settings.businessName = document.getElementById('s-biz').value.trim() || 'My Business';
+        state.settings.ownerName = document.getElementById('s-owner').value.trim();
+        state.settings.phone = document.getElementById('s-phone').value.trim();
+        state.settings.upi = document.getElementById('s-upi').value.trim();
+        state.settings.address = document.getElementById('s-addr').value.trim();
+        state.settings.expiringWindow = Number(document.getElementById('s-win').value) || 7;
+        state.settings.tagline = document.getElementById('s-tag').value.trim();
+        saveState();
+        renderNavigation();
+        showToast('Business settings saved!');
+      });
+
+      document.getElementById('add-plan-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('np-name').value.trim();
+        const days = Number(document.getElementById('np-days').value || 30);
+        const price = Number(document.getElementById('np-price').value || 0);
+        state.plans.push({ id: `p-${Date.now()}`, name, days, price });
+        saveState();
+        showToast(`Plan "${name}" added!`);
+        renderSettings(container);
+      });
+    }
+
+    function switchNichePreset(nicheKey) {
+      openConfirm(
+        `Switch to ${NICHE_PRESETS[nicheKey].label}?`,
+        'This updates terminology, default plans, business name & reloads matching sample demo data.',
+        'Switch Preset',
+        () => {
+          const keepHandoff = state.settings.clientHandoff;
+          state = createDefaultState(nicheKey);
+          state.settings.clientHandoff = keepHandoff;
+          saveState();
+          renderNavigation();
+          renderActiveView();
+          showToast(`Switched to ${NICHE_PRESETS[nicheKey].label}!`);
+        }
+      );
+    }
+
+    function deletePlan(id) {
+      if (state.plans.length <= 1) { showToast('Keep at least one plan!', 'error'); return; }
+      state.plans = state.plans.filter(p => p.id !== id);
+      saveState();
+      showToast('Plan deleted', 'info');
+      renderSettings(document.getElementById('main-content'));
+    }
+
+    // =========================================================================
+    // 12. CSV & JSON IMPORT/EXPORT
+    // =========================================================================
+    function csvCell(v) { return `"${String(v ?? '').replace(/"/g, '""')}"`; }
+
+    function exportMembersCSV() {
+      const headers = ['ID', 'Name', 'Phone', 'Plan', 'Fee', 'Paid', 'Pending', 'JoinDate', 'ExpiryDate', 'Mode', 'Status', 'Notes'];
+      const rows = state.members.map(m => [
+        m.id, m.name, m.phone, m.planName, m.fee, m.paid, m.pending, m.joinDate, m.expiryDate, m.mode, getMemberStatus(m).label, m.notes || ''
+      ].map(csvCell).join(','));
+      downloadFile(`${state.settings.businessName.replace(/\s+/g,'_')}_members.csv`, [headers.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;');
+      showToast('Members CSV downloaded!');
+    }
+
+    function exportPaymentsCSV() {
+      const headers = ['ReceiptID', 'Date', 'MemberID', 'Name', 'Phone', 'Plan', 'Amount', 'Pending', 'Mode', 'Type'];
+      const rows = state.payments.map(p => [
+        p.id, p.date, p.memberId, p.memberName, p.phone, p.planName, p.amount, p.pending, p.mode, p.type
+      ].map(csvCell).join(','));
+      downloadFile(`${state.settings.businessName.replace(/\s+/g,'_')}_payments.csv`, [headers.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;');
+      showToast('Payments CSV downloaded!');
+    }
+
+    function exportJSONBackup() {
+      downloadFile(`memberdesk_backup_${todayYMD()}.json`, JSON.stringify(state, null, 2), 'application/json');
+      showToast('JSON backup exported!');
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.settings || !Array.isArray(parsed.members)) throw new Error('Invalid format');
+          state = parsed;
+          saveState();
+          renderNavigation();
+          renderActiveView();
+          showToast('Backup restored successfully!');
+        } catch {
+          showToast('Invalid JSON backup file', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllMembers() {
+      openConfirm('Clear All Demo Data?', 'This removes all members and payment history so you can start completely fresh.', 'Clear All', () => {
+        state.members = [];
+        state.payments = [];
+        saveState();
+        renderActiveView();
+        showToast('Cleared! Ready for real client data.', 'info');
+      });
+    }
+
+    function resetToDemoData() {
+      const keepHandoff = state.settings.clientHandoff;
+      state = createDefaultState(state.settings.niche || 'gym');
+      state.settings.clientHandoff = keepHandoff;
+      saveState();
+      renderNavigation();
+      renderActiveView();
+      showToast('Demo data reloaded!');
+    }
+
+    // =========================================================================
+    // 13. BOOT APP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderNavigation();
+      renderActiveView();
+      if (window.location.hash === '#register') {
+        openKioskMode();
+      }
+    });
+  </script>
+</body>
+</html>
